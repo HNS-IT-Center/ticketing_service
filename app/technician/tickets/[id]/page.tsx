@@ -39,6 +39,7 @@ import {
   type HistoryEvent,
 } from "@/components/tickets/TicketSections";
 import { billHoldsParts } from "@/lib/charges";
+import { intakeCondition } from "@/lib/ticket-edit";
 
 export const metadata = { title: "Ticket Detail — HNS IT Center" };
 
@@ -206,7 +207,7 @@ export default async function TechnicianTicketDetailPage({
         deviceSku={ticket.device_sku}
         deviceSn={ticket.device_sn}
         accessories={ticket.accessories}
-        warrantyStatus={ticket.warranty_status}
+        warrantyStatus={intakeCondition(ticket)}
         edit={ticketEdit && <EditTicketButton {...ticketEdit} />}
         publicHref={ticket.public_share_token ? publicTicketPath(ticket.created_at, ticket.public_share_token, ticket.public_short_code) ?? "#" : null}
         actions={

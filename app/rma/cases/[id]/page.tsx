@@ -22,6 +22,8 @@ import { isTerminalRmaStatus } from "@/lib/rma/state-machine";
 import { OWNERSHIP_TEXT, isSwitchedToStore, stockDataPending } from "@/lib/rma/ownership-change";
 import OwnershipButton from "./OwnershipButton";
 import StockDataButton from "./StockDataButton";
+import { intakeCondition } from "@/lib/ticket-edit";
+import { notesToPlainText } from "@/lib/plain-text";
 
 export const metadata = { title: "Detail Case RMA — HNS IT Center" };
 
@@ -31,7 +33,7 @@ function Field({ label, value, mono = false }: { label: string; value: string | 
   return (
     <div>
       <p className="text-xs text-muted-foreground mb-1">{label}</p>
-      <p className="font-medium" style={{ wordBreak: "break-word", fontFamily: mono ? "ui-monospace, monospace" : undefined }}>
+      <p className="font-medium whitespace-pre-line" style={{ wordBreak: "break-word", fontFamily: mono ? "ui-monospace, monospace" : undefined }}>
         {value}
       </p>
     </div>
@@ -107,6 +109,9 @@ export default async function RmaCasePage({ params }: { params: Promise<{ id: st
           device_catalog_item_id: true,
           device_sn: true,
           device_type: true,
+          accessories: true,
+          device_condition: true,
+          warranty_status: true,
           notes: true,
           store_location: { select: { name: true, code: true } },
           technician: { select: { id: true, name: true } },
@@ -195,6 +200,12 @@ export default async function RmaCasePage({ params }: { params: Promise<{ id: st
               </Suspense>
               <Field label="Kategori" value={ticket.device_type.replace(/_/g, " ")} />
               <Field label="Serial Number" value={ticket.device_sn} mono />
+              {/* What the customer brought in, as recorded at intake and as
+                  corrected through "Ubah data tiket" — not the technician's
+                  examination, which is in the RMA card's own fields. */}
+              <Field label="Kelengkapan" value={ticket.accessories} />
+              <Field label="Kondisi Unit (saat masuk)" value={intakeCondition(ticket)} />
+              <Field label="Keluhan (saat masuk)" value={notesToPlainText(ticket.notes) || null} />
               <Field
                 label="Tanggal Pembelian"
                 value={

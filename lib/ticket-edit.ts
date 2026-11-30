@@ -52,6 +52,19 @@ export type TicketEditContext = {
   storeStock: boolean;
 };
 
+/**
+ * The unit's condition as written at intake. Both create forms save it to
+ * `device_condition`; tickets from before that change keep it in
+ * `warranty_status`. No ticket holds both (checked 2026-11-30: 34 against
+ * 107), so read the new field and fall back to the old one. Every page that
+ * shows the condition, and the edit dialog, go through here: the pages used to
+ * read only `warranty_status`, so the condition of every newer ticket — and
+ * every correction made through "Ubah data tiket" — showed nowhere.
+ */
+export function intakeCondition(t: { device_condition: string | null; warranty_status: string | null }): string | null {
+  return t.device_condition?.trim() || t.warranty_status?.trim() || null;
+}
+
 /** Whether the customer fields belong to this ticket at all. */
 export function hasCustomerFields(ctx: TicketEditContext): boolean {
   return !ctx.isForSelf && !ctx.storeStock;

@@ -25,6 +25,7 @@ import { PcComponentsCard, UpgradesCard } from "@/components/tickets/IntakeItems
 import { AttachmentsCard, ProofAttachmentsCard } from "@/components/tickets/TicketSections";
 import { proofKindOf } from "@/components/tickets/proof";
 import { BackButton } from "@/components/app/BackButton";
+import { intakeCondition } from "@/lib/ticket-edit";
 
 export const metadata = { title: "Ticket Detail — HNS IT Center" };
 
@@ -182,9 +183,9 @@ export default async function SalesTicketDetailPage({
               <EditTicketButton {...ticketEdit} />
             </div>
           )}
-          {ticket.warranty_status && (
+          {intakeCondition(ticket) && (
             <div style={{ display: "flex", gap: "0.25rem", flexWrap: "wrap", marginTop: "0.35rem" }}>
-              {ticket.warranty_status.split(", ").map(w => (
+              {intakeCondition(ticket)!.split(", ").map(w => (
                 <span key={w} style={{ fontSize: "0.7rem", background: "var(--cream)", border: "1px solid var(--border)", padding: "0.1rem 0.4rem", borderRadius: "4px", color: "var(--text-secondary)", fontWeight: 600 }}>{w}</span>
               ))}
             </div>

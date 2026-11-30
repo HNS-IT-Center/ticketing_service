@@ -85,9 +85,13 @@ export async function updateTicketDetailsAction(ticketId: string, formData: Form
   const changed = Object.fromEntries(
     changes.map((c) => [c.field, c.field === "notes" && c.to !== null ? plainTextToNotesHtml(c.to) : c.to]),
   );
+  // A condition written now lives in device_condition; an older ticket's copy
+  // in warranty_status is cleared with it, or the pages would fall back to it
+  // the moment the new one is emptied.
+  const conditionMoved = changes.some((c) => c.field === "device_condition") && ticket.warranty_status !== null;
   await db.ticket.update({
     where: { id: ticket.id },
-    data: { ...changed, ...(catalogData ?? {}) },
+    data: { ...changed, ...(conditionMoved ? { warranty_status: null } : {}), ...(catalogData ?? {}) },
   });
 
   const catalogNote = catalog

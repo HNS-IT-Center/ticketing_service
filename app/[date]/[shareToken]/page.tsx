@@ -8,6 +8,7 @@ import {
   publicStatusLabel,
 } from "@/lib/rma/public-status";
 import PublicChat from "./PublicChat";
+import { intakeCondition } from "@/lib/ticket-edit";
 
 export const metadata = { title: "Ticket Status — HNS IT Center" };
 
@@ -195,7 +196,7 @@ export default async function PublicTicketPage({
               ...(ticket.device_name ? [["Nama Perangkat", ticket.device_name]] : []),
               ...(ticket.device_sn ? [["Nomor Seri (SN)", ticket.device_sn]] : []),
               ...(ticket.accessories ? [["Kelengkapan", ticket.accessories]] : []),
-              ...(ticket.warranty_status ? [["Kondisi", ticket.warranty_status]] : []),
+              ...(intakeCondition(ticket) ? [["Kondisi", intakeCondition(ticket)!]] : []),
               ["Dibuat", formatDateTime(ticket.created_at)],
               ["Pengiriman", ticket.pickup_method === "courier" ? "Kurir" : ticket.pickup_method === "self_pickup" ? "Ambil Sendiri" : "—"],
               ["Waktu Kerja Aktif", formatDuration(totalTimeMs)],

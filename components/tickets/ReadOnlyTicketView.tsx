@@ -26,6 +26,7 @@ import {
   type HistoryEvent,
 } from "@/components/tickets/TicketSections";
 import { billHoldsParts } from "@/lib/charges";
+import { intakeCondition } from "@/lib/ticket-edit";
 
 /**
  * One ticket, read only: everything the technician's page shows, none of its
@@ -146,7 +147,7 @@ export async function ReadOnlyTicketView({
         deviceSku={ticket.device_sku}
         deviceSn={ticket.device_sn}
         accessories={ticket.accessories}
-        warrantyStatus={ticket.warranty_status}
+        warrantyStatus={intakeCondition(ticket)}
         publicHref={ticket.public_share_token ? publicTicketPath(ticket.created_at, ticket.public_share_token, ticket.public_short_code) ?? "#" : null}
         meta={
           <span className="inline-flex w-fit self-start items-center gap-1.5 rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">

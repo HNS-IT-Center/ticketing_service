@@ -45,6 +45,7 @@ import {
 import { TONE_CLASSES } from "@/lib/status-display";
 import { isAdminRole } from "@/lib/admin-roles";
 import { accessFor } from "@/lib/access-server";
+import { intakeCondition } from "@/lib/ticket-edit";
 
 export const metadata = { title: "Ticket Detail — Admin" };
 
@@ -224,7 +225,7 @@ export default async function AdminTicketDetailPage({
         deviceSku={ticket.device_sku}
         deviceSn={ticket.device_sn}
         accessories={ticket.accessories}
-        warrantyStatus={ticket.warranty_status}
+        warrantyStatus={intakeCondition(ticket)}
         edit={ticketEdit && <EditTicketButton {...ticketEdit} />}
         meta={
           <>

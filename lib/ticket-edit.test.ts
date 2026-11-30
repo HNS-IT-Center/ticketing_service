@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeChanges, diffTicketEdit, normalizePhone, parseTicketEdit, type TicketEditValues } from "./ticket-edit";
+import { describeChanges, diffTicketEdit, intakeCondition, normalizePhone, parseTicketEdit, type TicketEditValues } from "./ticket-edit";
 import { CAPABILITY_INFO, isAllowed } from "./access";
 
 const current: TicketEditValues = {
@@ -93,5 +93,18 @@ describe("edit_ticket access", () => {
     expect(isAllowed("edit_ticket", ["administrator"], new Map())).toBe(true);
     expect(isAllowed("edit_ticket", ["technician", "coordinator"], new Map())).toBe(false);
     expect(isAllowed("edit_ticket", ["rma"], new Map([["edit_ticket:rma", true]]))).toBe(true);
+  });
+});
+
+describe("intakeCondition", () => {
+  it("reads device_condition, where both create forms save it", () => {
+    expect(intakeCondition({ device_condition: "Garansi Aktif, Segel Utuh", warranty_status: null })).toBe("Garansi Aktif, Segel Utuh");
+  });
+  it("falls back to warranty_status for tickets from before the forms moved", () => {
+    expect(intakeCondition({ device_condition: null, warranty_status: "Fisik Mulus" })).toBe("Fisik Mulus");
+    expect(intakeCondition({ device_condition: "  ", warranty_status: "Fisik Mulus" })).toBe("Fisik Mulus");
+  });
+  it("is null when neither holds anything", () => {
+    expect(intakeCondition({ device_condition: null, warranty_status: "" })).toBeNull();
   });
 });

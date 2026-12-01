@@ -266,6 +266,13 @@ export default function PcBuildHandover({
     Icon: typeof Camera,
     label: string,
   ) => (
+    <div className="flex flex-col gap-2">
+    {/* Phones: shoot the build straight from the camera. The shot is not
+        saved to the phone's gallery, so it costs the technician no storage. */}
+    <label className="hidden min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground focus-within:ring-3 focus-within:ring-ring/50 pointer-coarse:flex">
+      <input type="file" accept="image/*" capture="environment" onChange={onChange} className="sr-only" />
+      <Camera aria-hidden="true" className="size-4" /> Ambil foto dengan kamera
+    </label>
     <div
       {...handlers}
       className={cn(
@@ -282,7 +289,9 @@ export default function PcBuildHandover({
       />
       <Icon aria-hidden="true" className="size-8 text-primary" />
       <span className="text-sm font-semibold text-foreground">{label}</span>
-      <span className="text-xs">Drag &amp; drop or click to browse</span>
+      <span className="text-xs pointer-coarse:hidden">Drag &amp; drop or click to browse</span>
+      <span className="hidden text-xs pointer-coarse:inline">Atau ketuk untuk pilih dari galeri / file</span>
+    </div>
     </div>
   );
 

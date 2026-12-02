@@ -57,7 +57,7 @@ vi.mock("@/lib/session", () => ({
 }));
 
 const { db } = await import("@/lib/db");
-const { handoverToRmaAction, transitionRmaAction, submitHoldEvidenceAction, changeRmaOwnershipAction, fillClaimStockDataAction } = await import("./rma");
+const { handoverToRmaAction, transitionRmaAction, submitHoldEvidenceAction, changeRmaOwnershipAction, fillClaimStockDataAction, updateRmaDeskNoteAction } = await import("./rma");
 const { updateTicketStatusAction } = await import("./technician");
 
 const RUN = `rmatest_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
@@ -1972,6 +1972,31 @@ describe("changeRmaOwnershipAction — Klaim User ⇄ Klaim Toko by the desk", (
     // A correction is recorded as one.
     expect(await fillClaimStockDataAction(form(c.id, { ...data, stock_transfer_number: "PM-26" }))).toMatchObject({ success: true });
     expect(await db.rmaEvent.count({ where: { rma_case_id: c.id, note: { startsWith: "Data stok dikoreksi:" } } })).toBe(1);
+  });
+
+  it("keeps a keterangan that RMA can change at any stage, without a stage event", async () => {
+    const stockAdminId = await mkUser("stok3", "StockAdmin");
+    const c = await customerCase();
+    const events = await db.rmaEvent.count({ where: { rma_case_id: c.id } });
+
+    as(stockAdminId, "StockAdmin");
+    expect(await updateRmaDeskNoteAction(form(c.id, { desk_note: "x" }))).toHaveProperty("error");
+
+    as(rmaUserId, "RMA");
+    expect(await updateRmaDeskNoteAction(form(c.id, { desk_note: "  Baut kurang\nsedang dicari  " }))).toMatchObject({ success: true });
+    const saved = await db.rmaCase.findUniqueOrThrow({ where: { id: c.id }, select: { desk_note: true, desk_note_by_name: true, desk_note_at: true } });
+    expect(saved).toMatchObject({ desk_note: "Baut kurang\nsedang dicari", desk_note_by_name: "Test User" });
+    expect(saved.desk_note_at).toBeInstanceOf(Date);
+    expect(await db.rmaEvent.count({ where: { rma_case_id: c.id } })).toBe(events);
+
+    // A closed case still takes a note.
+    await db.rmaCase.update({ where: { id: c.id }, data: { status: "closed" } });
+    expect(await updateRmaDeskNoteAction(form(c.id, { desk_note: "Unit sudah diambil" }))).toMatchObject({ success: true });
+    // Emptied = cleared, with its author and time.
+    expect(await updateRmaDeskNoteAction(form(c.id, { desk_note: "  " }))).toMatchObject({ success: true });
+    expect(
+      await db.rmaCase.findUniqueOrThrow({ where: { id: c.id }, select: { desk_note: true, desk_note_by_name: true, desk_note_at: true } }),
+    ).toEqual({ desk_note: null, desk_note_by_name: null, desk_note_at: null });
   });
 
   it("is not filled this way on a claim opened as store stock", async () => {

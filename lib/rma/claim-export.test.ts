@@ -25,6 +25,7 @@ function claim(over: Partial<ClaimExportRow> = {}, rma: Partial<Case> | null = {
     submitted_at: new Date("2026-10-27T03:00:00Z"),
     decision: null,
     decision_notes: null,
+    desk_note: "Baut sedang dicari",
     replacement_sn: null,
     decided_at: null,
     unit_received_at: null,

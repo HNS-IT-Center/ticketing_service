@@ -22,6 +22,8 @@ import { isTerminalRmaStatus } from "@/lib/rma/state-machine";
 import { OWNERSHIP_TEXT, isSwitchedToStore, stockDataPending } from "@/lib/rma/ownership-change";
 import OwnershipButton from "./OwnershipButton";
 import StockDataButton from "./StockDataButton";
+import DeskNoteField from "./DeskNoteField";
+import { mayEditDeskNote } from "@/lib/rma/desk-note";
 import { intakeCondition } from "@/lib/ticket-edit";
 import { notesToPlainText } from "@/lib/plain-text";
 
@@ -80,6 +82,9 @@ export default async function RmaCasePage({ params }: { params: Promise<{ id: st
       decided_at: true,
       unit_received_at: true,
       closed_at: true,
+      desk_note: true,
+      desk_note_at: true,
+      desk_note_by_name: true,
       handed_over_at: true,
       handed_over_by: { select: { id: true, name: true } },
       handler: { select: { id: true, name: true } },
@@ -264,6 +269,14 @@ export default async function RmaCasePage({ params }: { params: Promise<{ id: st
               <Field label="Nomor Tiket User" value={rmaCase.customer_ticket_number} mono />
               <Field label="Teknisi" value={ticket.technician?.name} />
               <Field label="Tiket Dibuat" value={formatDateTime(ticket.created_at)} />
+              <DeskNoteField
+                rmaCaseId={rmaCase.id}
+                rmaCode={rmaCase.rma_code}
+                note={rmaCase.desk_note}
+                updatedBy={rmaCase.desk_note_by_name}
+                updatedAt={rmaCase.desk_note_at ? formatDateTime(rmaCase.desk_note_at) : null}
+                mayEdit={mayEditDeskNote(session.role)}
+              />
             </div>
 
             {rmaCase.purchase_invoice_url && (

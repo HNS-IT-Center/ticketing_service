@@ -58,6 +58,7 @@ export const ACTIVITY_ACTIONS = {
   "rma.hold_evidence": { area: "rma", label: "Kirim bukti" },
   "rma.ownership": { area: "rma", label: "Ubah kepemilikan unit" },
   "rma.stock_data": { area: "rma", label: "Isi data stok klaim" },
+  "rma.note": { area: "rma", label: "Ubah keterangan case" },
 
   "vendor.create": { area: "master", label: "Tambah vendor" },
   "vendor.update": { area: "master", label: "Ubah vendor" },

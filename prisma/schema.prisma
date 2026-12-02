@@ -840,6 +840,15 @@ model RmaCase {
   unit_received_at DateTime?
   closed_at        DateTime?
 
+  // ── Keterangan ──
+  // The desk's running note on the case, changed whenever something is known
+  // (owner, 2026-12-02) — unlike RmaEvent.note, which is written only with a
+  // stage change. Internal: never on the public page. Who wrote it is a copied
+  // name, like ActivityLog; the log keeps every earlier version.
+  desk_note         String?   @db.Text
+  desk_note_at      DateTime?
+  desk_note_by_name String?
+
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 

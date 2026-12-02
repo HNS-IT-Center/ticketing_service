@@ -32,6 +32,7 @@ import {
 } from "@/lib/rma/ownership-change";
 import { Prisma, type RmaStatus, type RmaDecision, type UnitOwnership, type RmaHoldReason } from "@prisma/client";
 import { ADMIN_ROLES, isAdminRole } from "@/lib/admin-roles";
+import { validateDeskNote } from "@/lib/rma/desk-note";
 
 // ─── RMA code generator ────────────────────────────────────────────────────
 // RMA-{STORECODE}-{YYMM}-{0001}, sequence restarting each month per store.
@@ -1242,5 +1243,49 @@ export async function fillClaimStockDataAction(formData: FormData) {
     unstable_rethrow(err);
     console.error("[RMA STOCK DATA ERROR]", err);
     return { error: "Gagal menyimpan data stok. Coba lagi." };
+  }
+}
+
+/**
+ * "Keterangan" on an RMA case, saved at any time and any stage (owner,
+ * 2026-12-02). Not a stage change, so no RmaEvent; Log Aktivitas keeps the
+ * previous text, so an overwritten note can still be read back.
+ */
+export async function updateRmaDeskNoteAction(formData: FormData) {
+  try {
+    const session = await requireSession();
+    const rmaCaseId = formData.get("rma_case_id");
+    if (typeof rmaCaseId !== "string" || !rmaCaseId) return { error: "Case tidak ditemukan." };
+
+    const check = validateDeskNote(session.role, formData.get("desk_note"));
+    if (!check.ok) return { error: check.error };
+
+    const rmaCase = await db.rmaCase.findUnique({
+      where: { id: rmaCaseId },
+      select: { id: true, rma_code: true, desk_note: true },
+    });
+    if (!rmaCase) return { error: "Case tidak ditemukan." };
+    if ((rmaCase.desk_note ?? null) === check.note) return { success: true };
+
+    await db.rmaCase.update({
+      where: { id: rmaCase.id },
+      data: {
+        desk_note: check.note,
+        desk_note_at: check.note ? new Date() : null,
+        desk_note_by_name: check.note ? session.name : null,
+      },
+    });
+
+    const summary = check.note
+      ? `Keterangan: ${check.note}${rmaCase.desk_note ? ` (sebelumnya: ${rmaCase.desk_note})` : ""}`
+      : `Keterangan dihapus (sebelumnya: ${rmaCase.desk_note})`;
+    await logActivity(session, "rma.note", summary, { type: "rma_case", id: rmaCase.id, label: rmaCase.rma_code });
+
+    revalidatePath(`/rma/cases/${rmaCase.id}`);
+    return { success: true };
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error("[RMA DESK NOTE ERROR]", err);
+    return { error: "Gagal menyimpan keterangan. Coba lagi." };
   }
 }

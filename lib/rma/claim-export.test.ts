@@ -11,6 +11,7 @@ function claim(over: Partial<ClaimExportRow> = {}, rma: Partial<Case> | null = {
     status: "in_vendor_process",
     unit_ownership: "customer",
     stock_origin: null,
+    stock_transfer_number: "IT.2026.10.0042",
     fault_description: "Mati total",
     handed_over_at: new Date("2026-10-25T03:00:00Z"),
     recommended_eligible: true,
@@ -75,6 +76,7 @@ describe("claimExportSheet", () => {
     const t = claim({}, { hold_reason_code: "missing_damage_video", hold_reason: "kirim ulang", decision: "replaced" });
     expect(cell(t, "Kode RMA")).toBe("RMA-NGW-2610-0010");
     expect(cell(t, "Kepemilikan Unit")).toBe("Milik Customer");
+    expect(cell(t, "No. Pemindahan Stok")).toBe("IT.2026.10.0042");
     expect(cell(t, "Rekomendasi Teknisi")).toBe("Layak klaim");
     expect(cell(t, "Alasan Ditahan")).toBe("Video kerusakan belum ada — kirim ulang");
     expect(cell(t, "Keputusan Vendor")).toBe("Diganti unit baru");

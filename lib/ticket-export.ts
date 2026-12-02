@@ -41,7 +41,7 @@ export const TICKET_EXPORT_SELECT = {
   technician: { select: { name: true } },
   sales: { select: { name: true } },
   store_location: { select: { name: true } },
-  rma_case: { select: { status: true } },
+  rma_case: { select: { status: true, stock_transfer_number: true } },
   charges: { select: { quantity: true, unit_price: true } },
 } satisfies Prisma.TicketSelect;
 
@@ -98,6 +98,7 @@ const COLUMNS: readonly Column[] = [
     value: (t) => ticketStatusDisplay(t.status, { hasTechnician: Boolean(t.technician_id) }).label,
   },
   { header: "Tahap RMA", width: 22, value: (t) => (t.rma_case ? rmaStatusDisplay(t.rma_case.status).label : null) },
+  { header: "No. Pemindahan Stok", width: 20, value: (t) => t.rma_case?.stock_transfer_number ?? null },
   { header: "Customer", width: 24, value: (t) => ticketPartyName(t) },
   { header: "Tipe Customer", width: 14, value: (t) => CUSTOMER_TYPE_LABELS[t.customer_type] },
   { header: "No. HP", width: 16, value: (t) => t.customer_phone },

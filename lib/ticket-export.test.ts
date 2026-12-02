@@ -79,10 +79,12 @@ describe("ticketExportSheet", () => {
   });
 
   it("names the RMA stage beside the ticket status", () => {
-    const t = ticket({ status: "rma_process", technician_id: "x", rma_case: { status: "on_hold" } });
+    const t = ticket({ status: "rma_process", technician_id: "x", rma_case: { status: "on_hold", stock_transfer_number: "IT.2026.10.0042" } });
     expect(cell(t, "Status")).toBe("RMA Process");
     expect(cell(t, "Tahap RMA")).not.toBeNull();
+    expect(cell(t, "No. Pemindahan Stok")).toBe("IT.2026.10.0042");
     expect(cell(ticket(), "Tahap RMA")).toBeNull();
+    expect(cell(ticket(), "No. Pemindahan Stok")).toBeNull();
   });
 
   it("names a store-stock claim the way the list does", () => {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { decrypt } from "@/lib/session-token";
 import { canEnter, dashboardPathForRoleName, isPublicTicketPath } from "@/lib/routes";
+import { isVendorEvidencePath } from "@/lib/rma/vendor-send";
 
 function getBaseUrl(request: NextRequest) {
   const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
@@ -23,7 +24,10 @@ export async function proxy(request: NextRequest) {
   // who followed the link in their WhatsApp message was sent to /login. The
   // `PUBLIC_ROUTES` constant that was meant to drive this was declared and
   // never read.
-  if (isPublicTicketPath(pathname) || pathname.startsWith("/unauthorized")) {
+  //
+  // Plus a vendor's evidence link for a warranty claim, /v/[code] and its
+  // downloads — sent by the RMA desk to someone with no account here.
+  if (isPublicTicketPath(pathname) || isVendorEvidencePath(pathname) || pathname.startsWith("/unauthorized")) {
     return NextResponse.next();
   }
 

@@ -6,6 +6,7 @@ import type { RmaStatus, UnitOwnership, RmaHoldReason } from "@prisma/client";
 import Modal from "@/components/ui/Modal";
 import FileUpload from "@/components/ui/FileUpload";
 import { transitionRmaAction } from "@/app/actions/rma";
+import { vendorSendOpenKey } from "./VendorSendPanel";
 import {
   RMA_HOLD_REASONS,
   RMA_HOLD_REASON_ORDER,
@@ -344,6 +345,15 @@ export default function RmaActionPanel({
         return;
       }
       toast.success(`Status diperbarui: ${active.label}`);
+      // The claim goes out next: "Kirim ke Vendor" opens on its own once the
+      // page shows the new stage (VendorSendPanel).
+      if (active.to === "submitted_to_vendor") {
+        try {
+          sessionStorage.setItem(vendorSendOpenKey(rmaCaseId), "1");
+        } catch {
+          // Storage off: the desk opens it by hand.
+        }
+      }
       close();
     });
   };

@@ -59,6 +59,7 @@ export const ACTIVITY_ACTIONS = {
   "rma.ownership": { area: "rma", label: "Ubah kepemilikan unit" },
   "rma.stock_data": { area: "rma", label: "Isi data stok klaim" },
   "rma.note": { area: "rma", label: "Ubah keterangan case" },
+  "rma.vendor_send": { area: "rma", label: "Kirim klaim ke vendor" },
 
   "vendor.create": { area: "master", label: "Tambah vendor" },
   "vendor.update": { area: "master", label: "Ubah vendor" },

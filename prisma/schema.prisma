@@ -849,6 +849,13 @@ model RmaCase {
   desk_note_at      DateTime?
   desk_note_by_name String?
 
+  // The code in the vendor's evidence link, /v/[code] (owner, 2026-12-07):
+  // the technician's photos and videos, sent with the claim message on
+  // WhatsApp or e-mail. Random like a ticket's short code, issued the first
+  // time the desk opens "Kirim ke Vendor", and never expires (owner's call).
+  // The page it opens shows no customer data — lib/rma/vendor-send.ts.
+  vendor_share_code String? @unique
+
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 

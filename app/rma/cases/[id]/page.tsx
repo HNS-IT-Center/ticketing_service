@@ -23,6 +23,8 @@ import { OWNERSHIP_TEXT, isSwitchedToStore, stockDataPending } from "@/lib/rma/o
 import OwnershipButton from "./OwnershipButton";
 import StockDataButton from "./StockDataButton";
 import DeskNoteField from "./DeskNoteField";
+import VendorSendPanel from "./VendorSendPanel";
+import { offersVendorSend, vendorContactChannels } from "@/lib/rma/vendor-send";
 import { mayEditDeskNote } from "@/lib/rma/desk-note";
 import { intakeCondition } from "@/lib/ticket-edit";
 import { notesToPlainText } from "@/lib/plain-text";
@@ -72,7 +74,7 @@ export default async function RmaCasePage({ params }: { params: Promise<{ id: st
       recommendation_note: true,
       vendor_name: true,
       vendor_id: true,
-      vendor: { select: { location: true } },
+      vendor: { select: { location: true, contact: true } },
       vendor_rma_number: true,
       shipping_tracking: true,
       submitted_at: true,
@@ -417,6 +419,15 @@ export default async function RmaCasePage({ params }: { params: Promise<{ id: st
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+          {/* Sending the claim to the vendor, while the case is with them
+              (lib/rma/vendor-send.ts). The desk's, like the actions below. */}
+          {(session.role === "RMA" || isAdminRole(session.role)) && offersVendorSend(rmaCase.status) && (
+            <VendorSendPanel
+              rmaCaseId={rmaCase.id}
+              vendorName={rmaCase.vendor_name}
+              {...vendorContactChannels(rmaCase.vendor?.contact)}
+            />
+          )}
           {/* Processing a case is the desk's; others granted the page only read it. */}
           {(session.role === "RMA" || isAdminRole(session.role)) && <RmaActionPanel
             rmaCaseId={rmaCase.id}

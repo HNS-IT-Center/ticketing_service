@@ -125,6 +125,8 @@ export function claimSearchWhere(query: string): Prisma.TicketWhereInput | null 
       { device_sn: { contains: q } },
       { rma_case: { is: { rma_code: { contains: q } } } },
       { rma_case: { is: { vendor_name: { contains: q } } } },
+      // A klaim langsung entered from old notes keeps the code it had there.
+      { rma_case: { is: { legacy_claim_code: { contains: q } } } },
     ],
   };
 }

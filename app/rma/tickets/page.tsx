@@ -102,7 +102,7 @@ export default async function RmaTicketsPage({
         // Only a claim that reached this desk has a case, and only a case has a
         // page in this portal. Without this the Manage link would point at
         // /rma/tickets/{id}, which resolves a case and 404s when there is none.
-        rma_case: { select: { id: true, rma_code: true, status: true, unit_ownership: true } },
+        rma_case: { select: { id: true, rma_code: true, status: true, unit_ownership: true, direct_entry: true } },
         warranty_detail: { select: { unit_ownership: true } },
       },
     }),
@@ -173,6 +173,14 @@ export default async function RmaTicketsPage({
             {(t.rma_case?.unit_ownership ?? t.warranty_detail?.unit_ownership) === "store_stock" && (
               <span className="rounded-full border border-tone-violet-border bg-tone-violet-bg px-1.5 py-px text-[0.65rem] font-semibold whitespace-nowrap text-tone-violet-fg">
                 Stok toko
+              </span>
+            )}
+            {t.rma_case?.direct_entry && (
+              <span
+                className="rounded-full border border-tone-cyan-border bg-tone-cyan-bg px-1.5 py-px text-[0.65rem] font-semibold whitespace-nowrap text-tone-cyan-fg"
+                title="Dibuat langsung di meja RMA, tanpa pemeriksaan teknisi"
+              >
+                Klaim langsung
               </span>
             )}
           </span>

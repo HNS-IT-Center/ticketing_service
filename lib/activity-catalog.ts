@@ -60,6 +60,8 @@ export const ACTIVITY_ACTIONS = {
   "rma.stock_data": { area: "rma", label: "Isi data stok klaim" },
   "rma.note": { area: "rma", label: "Ubah keterangan case" },
   "rma.vendor_send": { area: "rma", label: "Kirim klaim ke vendor" },
+  "rma.direct_claim": { area: "rma", label: "Buat klaim langsung" },
+  "rma.direct_claim_update": { area: "rma", label: "Lengkapi data klaim langsung" },
 
   "vendor.create": { area: "master", label: "Tambah vendor" },
   "vendor.update": { area: "master", label: "Ubah vendor" },

@@ -10,7 +10,6 @@ import { storageFailedMessage } from "@/lib/upload-limit";
 import { logActivity } from "@/lib/activity";
 import { rmaStatusDisplay } from "@/lib/status-display";
 import { getTicketPoints } from "@/lib/points";
-import { cleanVendorName } from "@/lib/rma/vendor";
 import { RMA_HOLD_REASONS, holdReasonAsksTechnician, isRmaHoldReason } from "@/lib/rma/hold-reason";
 import {
   canActOnRma,
@@ -30,75 +29,14 @@ import {
   validateOwnershipChange,
   validateStockData,
 } from "@/lib/rma/ownership-change";
-import { Prisma, type RmaStatus, type RmaDecision, type UnitOwnership, type RmaHoldReason } from "@prisma/client";
+import { type RmaStatus, type RmaDecision, type UnitOwnership, type RmaHoldReason } from "@prisma/client";
 import { ADMIN_ROLES, isAdminRole } from "@/lib/admin-roles";
 import { validateDeskNote } from "@/lib/rma/desk-note";
-
-// ─── RMA code generator ────────────────────────────────────────────────────
-// RMA-{STORECODE}-{YYMM}-{0001}, sequence restarting each month per store.
-
-type TxClient = Parameters<Parameters<typeof db.$transaction>[0]>[0];
+import { allocateRmaCode, isRmaCodeCollision, rmaCodePrefix } from "@/lib/rma/code";
+import { claimVendorId, resolveClaimVendor } from "@/lib/rma/claim-vendor";
 
 /** Matches the FileUpload limit used at intake. */
 const MAX_DAMAGE_PHOTOS = 5;
-
-function rmaCodePrefix(storeCode: string | null): string {
-  const now = new Date();
-  const yymm = `${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, "0")}`;
-  return `RMA-${storeCode ?? "HNS"}-${yymm}-`;
-}
-
-/**
- * Allocates the next code INSIDE a transaction.
- *
- * Reading the highest existing code is a lost-update race: two handovers at one
- * store in the same instant both read the same maximum and then fight over the
- * same number. Under PostgreSQL that was serialised by
- * `pg_advisory_xact_lock`, which has no MariaDB equivalent that behaves the
- * same way — `GET_LOCK()` is scoped to the connection rather than the
- * transaction, so it would need its own release path and its own tests.
- *
- * Dropped rather than translated, because the correctness of the result never
- * rested on it: the unique index on `rma_code` rejects a duplicate, and the
- * caller retries up to three times on exactly that violation. Without the lock
- * the retry fires more often; the code it finally allocates is the same one.
- *
- * If contention ever proves common — two staff at one store handing over within
- * milliseconds, repeatedly — GET_LOCK() can be added here without changing
- * anything around it.
- */
-async function allocateRmaCode(tx: TxClient, prefix: string): Promise<string> {
-  const last = await tx.rmaCase.findFirst({
-    where: { rma_code: { startsWith: prefix } },
-    orderBy: { rma_code: "desc" },
-    select: { rma_code: true },
-  });
-
-  const lastSeq = last ? parseInt(last.rma_code.slice(prefix.length), 10) : 0;
-  const next = Number.isNaN(lastSeq) ? 1 : lastSeq + 1;
-  return `${prefix}${String(next).padStart(4, "0")}`;
-}
-
-/**
- * True when the error is a unique-constraint violation on rma_code specifically.
- *
- * Prisma reports the offending key differently depending on version and driver
- * — `meta.target` as a field array, `meta.constraint` as the index name, or only
- * in the message — so all three are inspected. A collision on ticket_id (a
- * second handover for the same ticket) must NOT match here: it is a real error
- * and retrying it would loop.
- */
-function isRmaCodeCollision(err: unknown): boolean {
-  if (typeof err !== "object" || err === null) return false;
-  const e = err as { code?: string; message?: string; meta?: Record<string, unknown> };
-
-  const isUniqueViolation =
-    e.code === "P2002" || (e.message ?? "").includes("Unique constraint failed");
-  if (!isUniqueViolation) return false;
-
-  const haystack = `${JSON.stringify(e.meta ?? {})} ${e.message ?? ""}`;
-  return haystack.includes("rma_code");
-}
 
 // ─── Handover: technician → RMA desk ───────────────────────────────────────
 /**
@@ -471,74 +409,6 @@ export async function handoverToRmaAction(formData: FormData) {
   }
 }
 
-// ─── The vendor a claim goes to ────────────────────────────────────────────
-type ClaimVendor = { id: string; name: string; markClaims: boolean } | { id: null; name: string };
-
-/**
- * Picked from the vendor list (`vendor_id`), or typed (`vendor_name`) when it
- * is not there yet. A typed name is matched to a vendor already on the list
- * the way the unique index compares names — case-insensitively, after
- * collapsing whitespace — so "ASUS SERVICE CENTER" lands on "Asus Service
- * Center" instead of becoming a second vendor. Nothing is written here: a new
- * vendor is created only once the transition has passed its checks.
- */
-async function resolveClaimVendor(formData: FormData): Promise<{ error: string } | ClaimVendor | null> {
-  const id = ((formData.get("vendor_id") as string | null) || "").trim();
-  if (id) {
-    const vendor = await db.vendor.findUnique({
-      where: { id },
-      select: { id: true, name: true, is_active: true, handles_claims: true },
-    });
-    if (!vendor || !vendor.is_active) return { error: "Vendor tidak ditemukan atau sudah nonaktif." };
-    if (!vendor.handles_claims) {
-      return {
-        error: `${vendor.name} tidak ditandai menerima klaim garansi. Centang perannya di Daftar Vendor bila keliru.`,
-      };
-    }
-    return { id: vendor.id, name: vendor.name, markClaims: false };
-  }
-
-  const typed = cleanVendorName((formData.get("vendor_name") as string | null) || "");
-  if (!typed) return null;
-  if (typed.length > 191) return { error: "Nama vendor terlalu panjang." };
-  const existing = await db.vendor.findUnique({
-    where: { name: typed },
-    select: { id: true, name: true, is_active: true, handles_claims: true },
-  });
-  if (!existing) return { id: null, name: typed };
-  if (!existing.is_active) {
-    return {
-      error: `Vendor "${existing.name}" sudah dinonaktifkan di Daftar Vendor. Aktifkan lagi di sana bila masih dipakai.`,
-    };
-  }
-  // The desk is saying this vendor takes claims; the list learns it.
-  return { id: existing.id, name: existing.name, markClaims: !existing.handles_claims };
-}
-
-/** Writes what resolveClaimVendor decided, and returns the vendor's id. */
-async function claimVendorId(vendor: ClaimVendor): Promise<string> {
-  if (vendor.id !== null) {
-    if (vendor.markClaims) {
-      await db.vendor.update({ where: { id: vendor.id }, data: { handles_claims: true } });
-    }
-    return vendor.id;
-  }
-  try {
-    const created = await db.vendor.create({
-      data: { name: vendor.name, handles_claims: true },
-      select: { id: true },
-    });
-    return created.id;
-  } catch (err) {
-    // Someone added the same name a moment ago: use theirs.
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-      const again = await db.vendor.findUnique({ where: { name: vendor.name }, select: { id: true } });
-      if (again) return again.id;
-    }
-    throw err;
-  }
-}
-
 // ─── Transition an existing RMA case ───────────────────────────────────────
 /**
  * The single entry point for every RMA state change. Rules live in
@@ -598,6 +468,7 @@ export async function transitionRmaAction(formData: FormData) {
         unit_ownership: true,
         stock_transfer_number: true,
         purchase_invoice_url: true,
+        direct_entry: true,
         ticket: {
           select: { id: true, ticket_code: true, status: true, technician_id: true },
         },
@@ -618,7 +489,9 @@ export async function transitionRmaAction(formData: FormData) {
       input,
       unitOwnership: rmaCase.unit_ownership,
       recordedStockTransferNumber: rmaCase.stock_transfer_number,
-      stockDataFilledLater: rmaCase.unit_ownership === "store_stock" && rmaCase._count.events > 0,
+      // …and a klaim langsung, whose missing data is filled from the case page
+      // later too (lib/rma/direct-claim.ts).
+      stockDataFilledLater: rmaCase.unit_ownership === "store_stock" && (rmaCase._count.events > 0 || rmaCase.direct_entry),
     });
     if (!check.ok) return { error: check.error };
 

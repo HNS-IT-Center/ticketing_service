@@ -856,11 +856,24 @@ model RmaCase {
   // The page it opens shows no customer data — lib/rma/vendor-send.ts.
   vendor_share_code String? @unique
 
+  // ── Klaim langsung (owner, 2026-12-09) ──
+  // Opened by the RMA desk itself on /rma/klaim-langsung, without a technician
+  // examining it first: a claim from the desk's old spreadsheet still in
+  // progress, or a stock unit found faulty in the warehouse. Such a case may be
+  // missing data the normal handover demands (photos, test result, transfer
+  // number…); it is filled in later from the case page and the desk is never
+  // held up for it — lib/rma/direct-claim.ts. Its ticket earns no points.
+  direct_entry      Boolean @default(false)
+  // The claim's number in the desk's old spreadsheet, e.g. "ITR-2606003".
+  // Searchable, so the old records can be matched to the case.
+  legacy_claim_code String?
+
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 
   events RmaEvent[]
 
+  @@index([legacy_claim_code])
   @@index([status])
   @@index([handler_id])
   @@index([vendor_id])

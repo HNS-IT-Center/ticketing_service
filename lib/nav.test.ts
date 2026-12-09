@@ -52,7 +52,7 @@ describe("navFor — the defaults keep each role's menu", () => {
   it("gives the RMA desk its pages once, with case pages under its dashboard", () => {
     const m = menu({ role: "RMA" });
     expect(m[0].items[0]).toMatchObject({ href: "/rma/dashboard", also: ["/rma/cases"] });
-    expect(hrefs({ role: "RMA" })).toEqual(["/rma/dashboard", "/rma/tickets/create", "/rma/tickets", "/rma/analisa", "/logs", "/rma/vendors"]);
+    expect(hrefs({ role: "RMA" })).toEqual(["/rma/dashboard", "/rma/tickets/create", "/rma/tickets", "/rma/klaim-langsung", "/rma/analisa", "/logs", "/rma/vendors"]);
   });
 
   it("gives the read-only roles their pages", () => {

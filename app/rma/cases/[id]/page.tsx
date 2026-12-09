@@ -18,7 +18,7 @@ import { attachmentKindLabel } from "@/lib/attachment-kind";
 import { vendorLocationText } from "@/lib/vendors";
 import { Download, FileText, Film } from "lucide-react";
 import { isAdminRole } from "@/lib/admin-roles";
-import { isTerminalRmaStatus } from "@/lib/rma/state-machine";
+import { canActOnRma, isTerminalRmaStatus } from "@/lib/rma/state-machine";
 import { OWNERSHIP_TEXT, isSwitchedToStore, stockDataPending } from "@/lib/rma/ownership-change";
 import OwnershipButton from "./OwnershipButton";
 import StockDataButton from "./StockDataButton";
@@ -28,6 +28,9 @@ import { offersVendorSend, vendorContactChannels } from "@/lib/rma/vendor-send";
 import { mayEditDeskNote } from "@/lib/rma/desk-note";
 import { intakeCondition } from "@/lib/ticket-edit";
 import { notesToPlainText } from "@/lib/plain-text";
+import { accessFor } from "@/lib/access-server";
+import { customerNameMissing, directClaimMissing, stageIsAtVendor, wibDay } from "@/lib/rma/direct-claim";
+import DirectClaimDataButton from "./DirectClaimDataButton";
 
 export const metadata = { title: "Detail Case RMA — HNS IT Center" };
 
@@ -87,6 +90,8 @@ export default async function RmaCasePage({ params }: { params: Promise<{ id: st
       desk_note: true,
       desk_note_at: true,
       desk_note_by_name: true,
+      direct_entry: true,
+      legacy_claim_code: true,
       handed_over_at: true,
       handed_over_by: { select: { id: true, name: true } },
       handler: { select: { id: true, name: true } },
@@ -151,6 +156,11 @@ export default async function RmaCasePage({ params }: { params: Promise<{ id: st
   const switchedToStore = isSwitchedToStore(rmaCase.unit_ownership, rmaCase.events);
 
   const { ticket } = rmaCase;
+  // Klaim langsung: entered at the desk without the technician's check, often
+  // from old notes, so it may still lack data that is completed here.
+  const directMissing = rmaCase.direct_entry ? directClaimMissing(rmaCase) : [];
+  const directAccess = rmaCase.direct_entry && canActOnRma(session.role) ? await accessFor(session.userId) : null;
+  const mayCompleteDirect = Boolean(directAccess?.can("page_rma_direct_claim"));
   const ticketEdit = await loadTicketEdit(session.userId, ticket.id);
 
   // The invoice is rendered on its own above; showing it again in the list
@@ -169,6 +179,15 @@ export default async function RmaCasePage({ params }: { params: Promise<{ id: st
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
             <h1 style={{ fontSize: "1.25rem", fontFamily: "ui-monospace, monospace" }}>{rmaCase.rma_code}</h1>
             <RmaStatusBadge status={rmaCase.status} />
+            {rmaCase.direct_entry && (
+              <span
+                className="rounded-full border border-tone-cyan-border bg-tone-cyan-bg text-xs font-medium text-tone-cyan-fg"
+                style={{ padding: "0.125rem 0.5rem" }}
+                title="Dibuat langsung di meja RMA, tanpa pemeriksaan teknisi"
+              >
+                Klaim langsung
+              </span>
+            )}
           </div>
           <p style={{ color: "var(--text-muted)", marginTop: "0.25rem" }}>
             Tiket #{ticket.ticket_code} • {ticket.device_type.replace(/_/g, " ")}
@@ -181,10 +200,50 @@ export default async function RmaCasePage({ params }: { params: Promise<{ id: st
           <div className="card">
             <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", marginBottom: "1rem" }}>
               <h3 style={{ margin: 0 }}>Tiket Asal</h3>
-              {ticketEdit && <EditTicketButton {...ticketEdit} />}
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem" }}>
+                {mayCompleteDirect && (
+                  <DirectClaimDataButton
+                    rmaCaseId={rmaCase.id}
+                    rmaCode={rmaCase.rma_code}
+                    store={rmaCase.unit_ownership === "store_stock"}
+                    wentOut={stageIsAtVendor(rmaCase.status) || (rmaCase.status === "closed" && rmaCase.decision !== null)}
+                    hasDecision={rmaCase.decision !== null}
+                    mayBackdate={Boolean(directAccess?.can("rma_backdate"))}
+                    today={wibDay(rmaNow)}
+                    vendorNames={claimVendors.map((v) => v.name)}
+                    missing={directMissing.length}
+                    values={{
+                      customer_name: customerNameMissing(ticket.customer_name) ? "" : (ticket.customer_name ?? ""),
+                      customer_phone: ticket.customer_phone ?? "",
+                      device_sn: ticket.device_sn ?? "",
+                      stock_origin: rmaCase.stock_origin ?? "",
+                      stock_transfer_number: rmaCase.stock_transfer_number ?? "",
+                      vendor_name: rmaCase.vendor_name ?? "",
+                      vendor_rma_number: rmaCase.vendor_rma_number ?? "",
+                      customer_ticket_number: rmaCase.customer_ticket_number ?? "",
+                      shipping_tracking: rmaCase.shipping_tracking ?? "",
+                      legacy_claim_code: rmaCase.legacy_claim_code ?? "",
+                      claim_date: wibDay(ticket.created_at.getTime()),
+                      submitted_date: rmaCase.submitted_at ? wibDay(rmaCase.submitted_at.getTime()) : "",
+                      decided_date: rmaCase.decided_at ? wibDay(rmaCase.decided_at.getTime()) : "",
+                    }}
+                  />
+                )}
+                {ticketEdit && <EditTicketButton {...ticketEdit} />}
+              </div>
             </div>
+            {directMissing.length > 0 && (
+              <div
+                className="rounded-md border border-tone-amber-border bg-tone-amber-bg text-sm text-tone-amber-fg"
+                style={{ padding: "0.625rem 0.75rem", marginBottom: "1rem" }}
+              >
+                <p className="font-medium">Klaim langsung — data yang belum diisi</p>
+                <p style={{ marginTop: "0.125rem" }}>{directMissing.join(" · ")}</p>
+              </div>
+            )}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "1rem" }}>
               <Field label="Kode Tiket" value={ticket.ticket_code} mono />
+              <Field label="Kode Klaim Lama" value={rmaCase.legacy_claim_code} mono />
               <Field label="Status Tiket" value={ticket.status.replace(/_/g, " ")} />
               <Field label="Customer" value={ticket.customer_name} />
               <Field label="Telepon" value={ticket.customer_phone} />
@@ -436,7 +495,7 @@ export default async function RmaCasePage({ params }: { params: Promise<{ id: st
             unitOwnership={rmaCase.unit_ownership}
             claimVendors={claimVendors}
             recordedStockTransferNumber={rmaCase.stock_transfer_number}
-            stockDataFilledLater={switchedToStore}
+            stockDataFilledLater={switchedToStore || rmaCase.direct_entry}
             recordedInvoiceUrl={rmaCase.purchase_invoice_url}
             recorded={{
               vendor_id: rmaCase.vendor_id,

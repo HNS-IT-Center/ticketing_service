@@ -110,6 +110,7 @@ const GROUPS: Group[] = [
     entries: [
       { label: "Dashboard RMA", icon: "dashboard", href: "/rma/dashboard", also: ["/rma/cases"], rule: { cap: "page_rma_dashboard" } },
       { label: "Tiket Klaim", icon: "ticket", href: "/rma/tickets", rule: { cap: "page_rma_claims" } },
+      { label: "Klaim Langsung", icon: "plus", href: "/rma/klaim-langsung", rule: { cap: "page_rma_direct_claim" } },
       { label: "Analisa Klaim", icon: "chart", href: "/rma/analisa", rule: { cap: "page_rma_analysis" } },
       { label: "Klaim Garansi Toko", icon: "shield", href: "/toko/klaim", rule: { cap: "page_toko_claims", roles: ["StoreSupervisor"] } },
     ],

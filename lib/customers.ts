@@ -11,6 +11,7 @@ import type { TicketType } from "@prisma/client";
 import { normalizePhone } from "@/lib/ticket-audit";
 import { isStoreStockClaim } from "@/lib/ticket-party";
 import { TICKET_TYPE_LABELS } from "@/lib/ticket-export";
+import { customerNameMissing } from "@/lib/rma/direct-claim";
 
 export const CUSTOMER_TICKET_TYPES = Object.keys(TICKET_TYPE_LABELS) as TicketType[];
 
@@ -65,7 +66,8 @@ export function ticketCustomer(t: CustomerTicket): { name: string; phone: string
     return { name: clean(t.user.name), phone: t.user.phone_number, email: t.user.email };
   }
   if (isStoreStockClaim(t)) return null;
-  const name = clean(t.customer_name);
+  // A klaim langsung entered before the customer's name was known.
+  const name = customerNameMissing(t.customer_name) ? "" : clean(t.customer_name);
   // Old store-stock claims were opened under an invented name ("STOK TOKO GATEWAY").
   if (/^stok\s*toko\b/i.test(name)) return null;
   if (!name && !usablePhone(t.customer_phone)) return null;

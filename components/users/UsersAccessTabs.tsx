@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { ShieldCheck, Users } from "lucide-react";
+import { KeyRound, ShieldCheck, Users } from "lucide-react";
 import { PageHeader } from "@/components/app/PageHeader";
 import { cn } from "@/lib/utils";
 
 const TABS = [
   { key: "akun", label: "Akun", href: "/admin/users", icon: Users },
   { key: "role", label: "Role & Izin", href: "/admin/settings/access", icon: ShieldCheck },
+  { key: "api", label: "Integrasi API", href: "/admin/settings/api-clients", icon: KeyRound },
 ] as const;
 
 /**
@@ -22,10 +23,10 @@ export function UsersAccessHeader({
   active: (typeof TABS)[number]["key"];
   description?: React.ReactNode;
   actions?: React.ReactNode;
-  /** "Role & Izin" is the Owner's alone (2026-11-18). */
+  /** "Role & Izin" and "Integrasi API": Owner and Administrator (2026-11-27, 2026-12-14). */
   showRoles?: boolean;
 }) {
-  const tabs = showRoles ? TABS : TABS.filter((t) => t.key !== "role");
+  const tabs = showRoles ? TABS : TABS.filter((t) => t.key === "akun");
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title="Pengguna & Akses" description={description} actions={actions} />

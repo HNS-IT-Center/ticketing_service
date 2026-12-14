@@ -1313,3 +1313,32 @@ model ActivityLog {
   @@index([action, created_at])
   @@index([entity_type, entity_id])
 }
+
+/// A system outside this app that reads from it through /api/v1 (2026-12-14:
+/// HRIS reads technician KPI). The token is shown once when it is made and
+/// only its SHA-256 is kept; a lost token is replaced, never recovered. No
+/// foreign key to User: the client outlives the account that made it, so the
+/// maker's name is copied, as in ActivityLog.
+model ApiClient {
+  id   String @id @default(cuid())
+  /// "HRIS" — unique, so two clients are never confused on the list.
+  name String @unique
+
+  /// SHA-256 of the token, hex. The token itself is stored nowhere.
+  token_hash   String @unique @db.VarChar(64)
+  /// The token's first characters, to tell which token a system holds.
+  token_prefix String @db.VarChar(16)
+
+  /// What the client may read: ["hris.kpi"] — the list is lib/api-clients/scopes.ts.
+  scopes Json
+
+  created_by_id   String?
+  created_by_name String   @db.Text
+  created_at      DateTime @default(now())
+  /// When the token was last replaced; the old one stops working at once.
+  rotated_at      DateTime?
+  /// Set when revoked: every request with its token answers 401.
+  revoked_at      DateTime?
+  /// Written at most once a minute, so an admin can see the token is in use.
+  last_used_at    DateTime?
+}

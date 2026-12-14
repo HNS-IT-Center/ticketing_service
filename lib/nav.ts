@@ -192,7 +192,7 @@ const GROUPS: Group[] = [
     key: "settings",
     // Accounts and what each role may do: one page, two tabs (owner, 2026-11-12).
     entries: [
-      { label: "Pengguna & Akses", icon: "users", href: "/admin/users", also: ["/admin/settings/access"], rule: { cap: "manage_users" } },
+      { label: "Pengguna & Akses", icon: "users", href: "/admin/users", also: ["/admin/settings/access", "/admin/settings/api-clients"], rule: { cap: "manage_users" } },
     ],
   },
 ];

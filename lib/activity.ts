@@ -6,7 +6,7 @@ import type { ActivityAction } from "@/lib/activity-catalog";
 export type ActivityActor = { userId: string | null; name: string; role: string };
 
 export type ActivityEntity = {
-  type: "ticket" | "user" | "store" | "vendor" | "service_job" | "rma_case" | "charge" | "part" | "access" | "target";
+  type: "ticket" | "user" | "store" | "vendor" | "service_job" | "rma_case" | "charge" | "part" | "access" | "target" | "api_client";
   id?: string | null;
   /** Ticket code, vendor name … — looked up for a ticket when left out. */
   label?: string | null;

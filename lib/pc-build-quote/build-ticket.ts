@@ -20,7 +20,10 @@
  * Pure, so both forms, the server and the ticket pages read one copy.
  */
 
-const PC_DEVICES = new Set(["PC_Office", "PC_Gaming"]);
+/** The device types that are a desktop PC — what makes an Upgrade a build ticket. */
+export const PC_DEVICE_TYPES = ["PC_Office", "PC_Gaming"] as const;
+
+const PC_DEVICES = new Set<string>(PC_DEVICE_TYPES);
 
 /** A desktop PC, office or gaming. */
 export function isPcDevice(deviceType: string | null | undefined): boolean {
@@ -108,6 +111,21 @@ export const BUILD_PHOTO_GUIDE = {
     text: "Rakitan yang sudah jadi, semua komponen terpasang. Dikirim saat Mark Done dan dipakai kasir sebagai foto rakitan jadi.",
   },
 } as const;
+
+/**
+ * The guide for a ticket's intake photos, or null when the ticket is not a
+ * build ticket — a one-item Upgrade asks for one photo, the rest for three.
+ */
+export function intakePhotoGuide(
+  ticketType: string | null | undefined,
+  deviceType: string | null | undefined,
+  upgradeCount: number,
+): { title: string; text: string } | null {
+  if (!isBuildTicket(ticketType, deviceType)) return null;
+  return minBuildPhotos(ticketType, deviceType, upgradeCount) === MIN_SINGLE_UPGRADE_PHOTOS
+    ? BUILD_PHOTO_GUIDE.intakeSingleUpgrade
+    : BUILD_PHOTO_GUIDE.intake;
+}
 
 /** The device as shown on a ticket: the kind typed under "Lainnya" when there is one. */
 export function deviceTypeText(deviceType: string, deviceTypeOther?: string | null): string {

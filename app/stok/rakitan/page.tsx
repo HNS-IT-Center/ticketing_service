@@ -70,7 +70,12 @@ export default async function BuildListPage({ searchParams }: { searchParams: Pr
       mobile: "title",
       cell: (r) => (
         <span className="flex flex-col">
-          <span className="font-mono whitespace-nowrap">{r.code}</span>
+          <span className="flex items-center gap-1.5">
+            <span className="font-mono whitespace-nowrap">{r.code}</span>
+            {r.upgrade && (
+              <span className="rounded-full bg-tone-violet-bg px-2 py-0.5 text-[0.7rem] font-semibold text-tone-violet-fg">Upgrade</span>
+            )}
+          </span>
           {r.quoteCode && <span className="text-xs whitespace-nowrap text-muted-foreground">Quotation {r.quoteCode}</span>}
         </span>
       ),
@@ -156,7 +161,7 @@ export default async function BuildListPage({ searchParams }: { searchParams: Pr
             <Cpu aria-hidden className="size-6" /> Rakitan PC
           </span>
         }
-        description="Semua rakitan PC di setiap toko. Hanya lihat. Pilih foto rakitan untuk diunduh dan diunggah ke Accurate."
+        description="Semua rakitan PC dan upgrade rakitan PC di setiap toko. Hanya lihat. Pilih foto rakitan untuk diunduh dan diunggah ke Accurate."
         actions={
           <FilterBar action="/stok/rakitan">
             {filter !== "all" && <input type="hidden" name="filter" value={filter} />}

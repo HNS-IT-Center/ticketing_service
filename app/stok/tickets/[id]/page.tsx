@@ -2,6 +2,7 @@ import { requirePage } from "@/lib/page-access";
 import { inScope, storeScopeFor } from "@/lib/store-scope-server";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
+import { isBuildTicket } from "@/lib/pc-build-quote/build-ticket";
 import { ReadOnlyTicketView } from "@/components/tickets/ReadOnlyTicketView";
 
 export const metadata = { title: "Detail Tiket — HNS IT Center" };
@@ -12,7 +13,7 @@ export default async function StockTicketPage({ params }: { params: Promise<{ id
   const { id: raw } = await params;
   const ticket = await db.ticket.findFirst({
     where: { OR: [{ id: raw }, { ticket_code: raw }] },
-    select: { id: true, ticket_type: true, store_location_id: true },
+    select: { id: true, ticket_type: true, device_type: true, store_location_id: true },
   });
   // Another store's ticket is not there for a kepala toko.
   if (!ticket || !inScope(await storeScopeFor(session), ticket.store_location_id)) notFound();
@@ -21,7 +22,7 @@ export default async function StockTicketPage({ params }: { params: Promise<{ id
     <ReadOnlyTicketView
       id={ticket.id}
       viewerId={session.userId}
-      back={ticket.ticket_type === "pc_build" ? { href: "/stok/rakitan", label: "Rakitan PC" } : { href: "/stok/part", label: "Part Keluar" }}
+      back={isBuildTicket(ticket.ticket_type, ticket.device_type) ? { href: "/stok/rakitan", label: "Rakitan PC" } : { href: "/stok/part", label: "Part Keluar" }}
     />
   );
 }

@@ -1,5 +1,5 @@
 import LinkQuoteButton from "@/components/pc-build/LinkQuoteButton";
-import { deviceTypeText, isBuildTicket } from "@/lib/pc-build-quote/build-ticket";
+import { deviceTypeText, intakePhotoGuide, isBuildTicket } from "@/lib/pc-build-quote/build-ticket";
 import { requirePage } from "@/lib/page-access";
 import { requestNow } from "@/lib/clock";
 import { inScope, storeScopeFor } from "@/lib/store-scope-server";
@@ -407,7 +407,7 @@ export default async function AdminTicketDetailPage({
           )}
 
           {/* Regular Attachments */}
-          <AttachmentsCard attachments={regularAttachments} buildTicket={isBuildTicket(ticket.ticket_type, ticket.device_type)} />
+          <AttachmentsCard attachments={regularAttachments} guide={intakePhotoGuide(ticket.ticket_type, ticket.device_type, ticket.upgrade_details.length)?.text} />
 
           {/* Chat */}
           <TicketChat

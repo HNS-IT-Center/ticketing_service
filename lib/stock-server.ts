@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { ticketPartyName } from "@/lib/ticket-party";
 import { daysSince, enteredStatusAt } from "@/lib/store-followups";
 import { servicePartLabel } from "@/lib/service-parts";
+import { PC_DEVICE_TYPES } from "@/lib/pc-build-quote/build-ticket";
 import { buildStageOf, finishedBuildPhotos, type BuildStage, type FinishedPhoto, type OutgoingKind } from "@/lib/stock";
 
 export type BuildRow = {
@@ -11,6 +12,8 @@ export type BuildRow = {
   code: string;
   status: TicketStatus;
   stage: BuildStage;
+  /** An Upgrade on a Rakitan PC, worked like a build (isBuildTicket). */
+  upgrade: boolean;
   store: string | null;
   customer: string;
   technician: string | null;
@@ -33,14 +36,16 @@ export type BuildRow = {
 };
 
 /**
- * Every PC build that is not cancelled or rejected, latest activity first, with where
+ * Every PC build — and every Upgrade on a Rakitan PC, worked the same way —
+ * that is not cancelled or rejected, latest activity first, with where
  * it stands — read only. Photos are the components photographed at intake
  * and the finished build (the technician's photo, and Sales' revision).
  */
 export async function loadBuilds(storeIds: string[] | undefined, now: number): Promise<BuildRow[]> {
   const tickets = await db.ticket.findMany({
     where: {
-      ticket_type: "pc_build",
+      // The same set as isBuildTicket: pc_build, or an Upgrade on a PC.
+      OR: [{ ticket_type: "pc_build" }, { ticket_type: "upgrade", device_type: { in: [...PC_DEVICE_TYPES] } }],
       status: { notIn: ["cancelled", "rejected"] },
       ...(storeIds ? { store_location_id: { in: storeIds } } : {}),
     },
@@ -61,7 +66,7 @@ export async function loadBuilds(storeIds: string[] | undefined, now: number): P
       customer_name: true,
       user: { select: { name: true } },
       pc_build_detail: { select: { quote_code: true, verified_at: true, verified_by_name: true, first_build_url: true, revision_build_url: true } },
-      _count: { select: { pc_components: true } },
+      _count: { select: { pc_components: true, upgrade_details: true } },
       attachments: { orderBy: { created_at: "asc" }, select: { file_url: true, file_type: true, kind: true } },
       status_logs: { select: { new_status: true, created_at: true } },
     },
@@ -82,12 +87,14 @@ export async function loadBuilds(storeIds: string[] | undefined, now: number): P
         code: t.ticket_code,
         status: t.status,
         stage,
+        upgrade: t.ticket_type === "upgrade",
         store: t.store_location?.name ?? null,
         customer: ticketPartyName(t) ?? "—",
         technician: t.technician?.name ?? null,
         sales: t.sales?.name ?? null,
         quoteCode: d?.quote_code ?? null,
-        components: t._count.pc_components,
+        // An Upgrade without a quotation has no component list: its items are the upgrades picked.
+        components: t._count.pc_components || (t.ticket_type === "upgrade" ? t._count.upgrade_details : 0),
         intakeCheck: d?.verified_at ? { by: d.verified_by_name, at: d.verified_at } : null,
         photos,
         finishedPhotos,

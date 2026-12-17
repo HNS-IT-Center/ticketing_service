@@ -1,5 +1,5 @@
 import { requestNow } from "@/lib/clock";
-import { deviceTypeText, isBuildTicket } from "@/lib/pc-build-quote/build-ticket";
+import { deviceTypeText, intakePhotoGuide, isBuildTicket } from "@/lib/pc-build-quote/build-ticket";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Eye } from "lucide-react";
@@ -195,7 +195,7 @@ export async function ReadOnlyTicketView({
             />
           )}
           {ticket.rma_case && <RmaStatusCard rmaCase={ticket.rma_case} now={rmaNow} claimOpenedAt={ticket.created_at} />}
-          <AttachmentsCard attachments={regularAttachments} buildTicket={isBuildTicket(ticket.ticket_type, ticket.device_type)} />
+          <AttachmentsCard attachments={regularAttachments} guide={intakePhotoGuide(ticket.ticket_type, ticket.device_type, ticket.upgrade_details.length)?.text} />
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">

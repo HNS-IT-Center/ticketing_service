@@ -17,7 +17,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TONE_CLASSES, type StatusTone } from "@/lib/status-display";
 import { cn, formatDateTime } from "@/lib/utils";
 import { attachmentLabelOf, fileNameOf, proofKindOf, type AttachmentLabel, type ProofKind } from "./proof";
-import { BUILD_PHOTO_GUIDE } from "@/lib/pc-build-quote/build-ticket";
 import { GalleryTrigger, MediaGallery, type MediaItem } from "@/components/app/MediaGallery";
 
 /*
@@ -246,11 +245,11 @@ function mediaItems(attachments: AttachmentLike[], title: (a: AttachmentLike, i:
  * Ordinary attachments, as thumbnails that open the file, each labelled with
  * what it is. On a build ticket the card says what its intake photos are.
  */
-export function AttachmentsCard({ attachments, buildTicket = false }: { attachments: AttachmentLike[]; buildTicket?: boolean }) {
+export function AttachmentsCard({ attachments, guide }: { attachments: AttachmentLike[]; guide?: string | null }) {
   if (attachments.length === 0) return null;
   return (
     <DetailCard title={`Lampiran (${attachments.length})`}>
-      {buildTicket && <p className="-mt-1 mb-3 text-xs leading-relaxed text-muted-foreground">{BUILD_PHOTO_GUIDE.intake.text}</p>}
+      {guide && <p className="-mt-1 mb-3 text-xs leading-relaxed text-muted-foreground">{guide}</p>}
       <MediaGallery
         items={mediaItems(attachments, (a) => {
           const label = attachmentLabelOf(a);

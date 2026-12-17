@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deviceTypeText, isBuildTicket, minBuildPhotos, needsQuotation } from "./build-ticket";
+import { BUILD_PHOTO_GUIDE, deviceTypeText, intakePhotoGuide, isBuildTicket, minBuildPhotos, needsQuotation } from "./build-ticket";
 import { attachmentLabelOf } from "@/components/tickets/proof";
 import { signedAfter } from "@/lib/session-token";
 
@@ -32,6 +32,16 @@ describe("minBuildPhotos", () => {
     expect(minBuildPhotos("pc_build", "PC_Office", 0)).toBe(3);
     expect(minBuildPhotos("upgrade", "PC_Office", 2)).toBe(3);
     expect(minBuildPhotos("upgrade", "PC_Office", 1)).toBe(1);
+  });
+});
+
+describe("intakePhotoGuide", () => {
+  it("tells a one-item Upgrade one photo, any other build three, and nothing else anything", () => {
+    expect(intakePhotoGuide("upgrade", "PC_Gaming", 1)).toBe(BUILD_PHOTO_GUIDE.intakeSingleUpgrade);
+    expect(intakePhotoGuide("upgrade", "PC_Gaming", 2)).toBe(BUILD_PHOTO_GUIDE.intake);
+    expect(intakePhotoGuide("pc_build", "PC_Office", 0)).toBe(BUILD_PHOTO_GUIDE.intake);
+    expect(intakePhotoGuide("upgrade", "Laptop_Office", 1)).toBeNull();
+    expect(intakePhotoGuide("service", "PC_Gaming", 0)).toBeNull();
   });
 });
 

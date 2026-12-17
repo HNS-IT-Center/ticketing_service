@@ -83,11 +83,17 @@ export type FinishedPhotoGroup = "first_build" | "revision" | "work_proof" | "in
 
 const IMAGE_FILE = /\.(jpe?g|png|gif|webp|heic|heif|avif)(\?.*)?$/i;
 
-/** Where a photo of the finished build came from, by its stored file name. */
+/**
+ * Where a photo of the build came from, by its stored file name, in the order
+ * offered. Since 2026-12-17 the finished build is the photo sent with "Mark
+ * Done" (work-proof_), and First Build is the components laid out BEFORE
+ * assembly (lib/pc-build-quote/build-ticket). Group keys are what the
+ * e-commerce side reads, so they keep their names.
+ */
 const FINISHED_GROUPS = [
-  { prefix: "first-build_", title: "Rakitan jadi", file: "rakitan jadi", group: "first_build" },
+  { prefix: "work-proof_", title: "Rakitan jadi", file: "rakitan jadi", group: "work_proof" },
   { prefix: "revision-", title: "Revisi rakitan", file: "rakitan revisi", group: "revision" },
-  { prefix: "work-proof_", title: "Bukti selesai", file: "bukti selesai", group: "work_proof" },
+  { prefix: "first-build_", title: "Sebelum dirakit", file: "sebelum dirakit", group: "first_build" },
 ] as const;
 const INTAKE = { title: "Foto saat tiket dibuat", file: "foto masuk", group: "intake" } as const;
 
@@ -102,10 +108,11 @@ function storedName(url: string): string {
  * Every photo of a finished build — what the cashier uploads to Accurate —
  * from the places a technician or Sales puts one, told apart by file name:
  *
- *   first-build_  the "First Build" box (each upload, not only the latest);
+ *   work-proof_   the photos sent with "Confirm Work Done": the finished
+ *                 build, everything fitted — the cashier's "rakitan jadi";
  *   revision-N_   Sales' revisions;
- *   work-proof_   the photos sent with "Confirm Work Done" — usually where
- *                 the finished build is, and often several;
+ *   first-build_  the "First Build" box: the components laid out before
+ *                 assembly (each upload, not only the latest);
  *   anything else without a kind: the files attached when the ticket was
  *                 made. A build without a quotation stores the first of them
  *                 as `first_build_url`, which is all this page used to offer.
@@ -113,7 +120,7 @@ function storedName(url: string): string {
  * Left out: handover and RMA files, the quotation, the component photos of a
  * quotation build (`build_photo`, shown on their own), and anything that is
  * not an image — Accurate takes photos, and a video stays on the ticket page.
- * Order: finished build, revisions, done proof, intake.
+ * Order: finished build, revisions, before assembly, intake.
  */
 export function finishedBuildPhotos(
   code: string,

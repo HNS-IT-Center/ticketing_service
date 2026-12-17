@@ -45,10 +45,12 @@ describe("finishedBuildPhotos", () => {
         { file_url: R2 + "daftar.pdf", file_type: "pdf", kind: null },
       ],
     );
-    expect(photos.map((p) => p.title)).toEqual(["Rakitan jadi", "Bukti selesai", "Foto saat tiket dibuat 1", "Foto saat tiket dibuat 2"]);
+    // Since 2026-12-17 the done proof is the finished build and First Build the components before assembly.
+    expect(photos.map((p) => p.title)).toEqual(["Rakitan jadi", "Sebelum dirakit", "Foto saat tiket dibuat 1", "Foto saat tiket dibuat 2"]);
+    expect(photos.map((p) => p.group)).toEqual(["work_proof", "first_build", "intake", "intake"]);
     expect(photos.map((p) => p.fileName)).toEqual([
       "NGW-000274 - rakitan jadi",
-      "NGW-000274 - bukti selesai",
+      "NGW-000274 - sebelum dirakit",
       "NGW-000274 - foto masuk 1",
       "NGW-000274 - foto masuk 2",
     ]);
@@ -56,7 +58,7 @@ describe("finishedBuildPhotos", () => {
 
   it("finds the photos of a build that only has its done proof", () => {
     const photos = finishedBuildPhotos("NGH-000202", null, [img("work-proof_NGH-000202_a.jpg"), img("work-proof_NGH-000202_b.jpg")]);
-    expect(photos.map((p) => p.title)).toEqual(["Bukti selesai 1", "Bukti selesai 2"]);
+    expect(photos.map((p) => p.title)).toEqual(["Rakitan jadi 1", "Rakitan jadi 2"]);
   });
 
   it("still offers a detail URL no attachment holds, by its name", () => {

@@ -92,7 +92,8 @@ function buildForm(overrides: Record<string, string | string[] | null> = {}) {
     quote_url: QUOTE_URL,
     // Seven lines, the last of them the assembly: six to tick.
     quote_checked_count: "6",
-    build_photo_urls: ["https://r2.test/temp/u/a.jpg", "https://r2.test/temp/u/b.jpg"],
+    // At least three since 2026-12-17: the build as quoted and its components.
+    build_photo_urls: ["https://r2.test/temp/u/a.jpg", "https://r2.test/temp/u/b.jpg", "https://r2.test/temp/u/c.jpg"],
   };
   for (const [k, v] of Object.entries({ ...base, ...overrides })) {
     if (v === null) continue;
@@ -205,7 +206,7 @@ describe("createTicketAction — PC build from a quotation", () => {
     expect(t?.pc_components[1]).toMatchObject({ catalog_item_id: null });
     expect(t?.pc_components[6]).toMatchObject({ component_name: "Kabel HDMI milik customer" });
 
-    expect(t?.attachments.map((a) => a.kind).sort()).toEqual(["build_photo", "build_photo", "quotation"]);
+    expect(t?.attachments.map((a) => a.kind).sort()).toEqual(["build_photo", "build_photo", "build_photo", "quotation"]);
     expect(t?.attachments.find((a) => a.kind === "quotation")).toMatchObject({ file_type: "pdf", file_url: QUOTE_URL });
 
     // Assigned at intake: the technician hears about it, nobody else.
@@ -231,18 +232,24 @@ describe("createTicketAction — PC build from a quotation", () => {
     expect(result).toEqual({ error: expect.stringContaining("Semua komponen di quotation harus dicentang") });
   });
 
-  it("refuses without photos of the components, or with a non-image", async () => {
-    expect(await createTicketAction(buildForm({ build_photo_urls: null }))).toEqual({
-      error: "Lampirkan foto komponen rakitan yang dibawa sebelum tiket dibuat.",
-    });
-    expect(await createTicketAction(buildForm({ build_photo_urls: ["https://r2.test/x.pdf"] }))).toEqual({
+  it("refuses fewer than three photos of the build and components, or a non-image", async () => {
+    const tooFew = "Lampirkan minimal 3 foto: rakitan sesuai quotation dan setiap komponen yang dibawa.";
+    expect(await createTicketAction(buildForm({ build_photo_urls: null }))).toEqual({ error: tooFew });
+    expect(
+      await createTicketAction(buildForm({ build_photo_urls: ["https://r2.test/temp/u/a.jpg", "https://r2.test/temp/u/b.jpg"] })),
+    ).toEqual({ error: tooFew });
+    expect(
+      await createTicketAction(
+        buildForm({ build_photo_urls: ["https://r2.test/temp/u/a.jpg", "https://r2.test/temp/u/b.jpg", "https://r2.test/x.pdf"] }),
+      ),
+    ).toEqual({
       error: "Foto komponen rakitan harus berupa gambar.",
     });
   });
 
   it("refuses a quotation on another ticket type, or one no longer stored", async () => {
     expect(await createTicketAction(buildForm({ ticket_type: "service", notes: "x" }))).toEqual({
-      error: "Quotation rakitan hanya untuk tiket Build PC.",
+      error: "Quotation rakitan hanya untuk tiket Rakit PC dan Upgrade Rakitan PC.",
     });
     stored.missing = true;
     expect(await createTicketAction(buildForm())).toEqual({ error: expect.stringContaining("tidak ditemukan lagi") });
@@ -312,7 +319,7 @@ describe("createTicketAction — PC build from the e-commerce API", () => {
       { kind: "service_fee", description: "Jasa Rakit PC", quantity: 1, unit_price: 175000, service_job_id: assemblyJobId },
     ]);
     // No PDF: only the photos are attachments.
-    expect(t?.attachments.map((a) => a.kind)).toEqual(["build_photo", "build_photo"]);
+    expect(t?.attachments.map((a) => a.kind)).toEqual(["build_photo", "build_photo", "build_photo"]);
     await cancelLast();
   });
 
@@ -432,5 +439,50 @@ describe("createTicketAction — nobody assigned", () => {
     expect((await lastTicket())?.notifications).toEqual([]);
     session.userId = users.sales;
     session.role = "Sales";
+  });
+});
+
+describe("createTicketAction — Upgrade on a Rakitan PC (2026-12-17)", () => {
+  const upgradeForm = (overrides: Record<string, string | string[] | null> = {}) =>
+    buildForm({ ticket_type: "upgrade", device_type: "PC_Office", pc_components_json: null, ...overrides });
+  const freeQuote = () =>
+    db.ticket.updateMany({ where: { store_location_id: storeId, status: { not: "cancelled" } }, data: { status: "cancelled" } });
+
+  it("refuses an Upgrade on a Rakitan PC without its quotation, and creates nothing", async () => {
+    await freeQuote();
+    const before = await db.ticket.count({ where: { store_location_id: storeId } });
+    expect(await createTicketAction(upgradeForm({ quote_url: null, quote_checked_count: null, build_photo_urls: null }))).toEqual({
+      error: expect.stringContaining("Upgrade Rakitan PC wajib dibuat dari quotation"),
+    });
+    expect(await db.ticket.count({ where: { store_location_id: storeId } })).toBe(before);
+  });
+
+  it("records the quotation, the goods ticked and at least three photos, like a build", async () => {
+    await freeQuote();
+    expect(await createTicketAction(upgradeForm())).toMatchObject({ success: true });
+    const t = await lastTicket();
+    expect(t?.pc_build_detail).toMatchObject({ quote_code: "HNSPC-20261104-0027", quote_url: QUOTE_URL, first_build_url: null });
+    expect(t?.pc_components.map((c) => c.quote_label)).toEqual(["PROCESSOR", "MOTHERBOARD", "RAM", "CASING", "SSD / NVME", "MONITOR"]);
+    expect(t?.attachments.filter((a) => a.kind === "build_photo")).toHaveLength(3);
+    await freeQuote();
+    expect(await createTicketAction(upgradeForm({ build_photo_urls: ["https://r2.test/temp/u/a.jpg"] }))).toEqual({
+      error: expect.stringContaining("minimal 3 foto"),
+    });
+  });
+
+  it("does not take a quotation on a laptop upgrade, and asks what an 'other' device is", async () => {
+    await freeQuote();
+    expect(await createTicketAction(upgradeForm({ device_type: "Laptop_Office" }))).toEqual({
+      error: "Quotation rakitan hanya untuk tiket Rakit PC dan Upgrade Rakitan PC.",
+    });
+    const plain = { quote_url: null, quote_checked_count: null, build_photo_urls: null, device_type: "Other_Device" };
+    expect(await createTicketAction(upgradeForm(plain))).toEqual({ error: "Tulis jenis perangkatnya, mis. PC AIO." });
+    expect(await createTicketAction(upgradeForm({ ...plain, device_type_other: "  PC   AIO " }))).toMatchObject({ success: true });
+    const t = await db.ticket.findFirst({
+      where: { store_location_id: storeId },
+      orderBy: { created_at: "desc" },
+      select: { device_type: true, device_type_other: true, pc_build_detail: true },
+    });
+    expect(t).toEqual({ device_type: "Other_Device", device_type_other: "PC AIO", pc_build_detail: null });
   });
 });

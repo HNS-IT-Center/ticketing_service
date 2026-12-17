@@ -1,4 +1,5 @@
 import LinkQuoteButton from "@/components/pc-build/LinkQuoteButton";
+import { deviceTypeText, isBuildTicket } from "@/lib/pc-build-quote/build-ticket";
 import EditTicketButton from "@/components/tickets/EditTicketButton";
 import { requestNow } from "@/lib/clock";
 import { loadTicketEdit } from "@/lib/ticket-edit-server";
@@ -202,7 +203,7 @@ export default async function TechnicianTicketDetailPage({
       <TicketHeader
         code={ticket.ticket_code}
         badge={<Badge variant={ticket.status} technicianId={ticket.technician_id} isPaused={isPaused} />}
-        subtitle={`${ticket.ticket_type.replace("_", " ")} • ${ticket.device_type.replace(/_/g, " ")}`}
+        subtitle={`${ticket.ticket_type.replace("_", " ")} • ${deviceTypeText(ticket.device_type, ticket.device_type_other)}`}
         deviceName={ticket.device_name}
         deviceSku={ticket.device_sku}
         deviceSn={ticket.device_sn}
@@ -218,6 +219,8 @@ export default async function TechnicianTicketDetailPage({
               timeLogs={ticket.time_logs}
               pickupMethod={(ticket.pickup_method as "self_pickup" | "courier" | null) ?? "self_pickup"}
               ticketType={ticket.ticket_type}
+              buildTicket={isBuildTicket(ticket.ticket_type, ticket.device_type)}
+              hasFirstBuild={Boolean(ticket.pc_build_detail?.first_build_url)}
               intakeOwnership={
                 ticket.warranty_detail?.unit_ownership
                   ? {
@@ -297,7 +300,7 @@ export default async function TechnicianTicketDetailPage({
 
           {ticket.rma_case && <RmaStatusCard rmaCase={ticket.rma_case} now={rmaNow} claimOpenedAt={ticket.created_at} />}
 
-          {ticket.ticket_type === "pc_build" && (
+          {isBuildTicket(ticket.ticket_type, ticket.device_type) && (
             <PcBuildHandover
               ticketId={ticket.id}
               firstBuildUrl={ticket.pc_build_detail?.first_build_url ?? null}
@@ -309,7 +312,7 @@ export default async function TechnicianTicketDetailPage({
             />
           )}
 
-          <AttachmentsCard attachments={regularAttachments} />
+          <AttachmentsCard attachments={regularAttachments} buildTicket={isBuildTicket(ticket.ticket_type, ticket.device_type)} />
 
           {/* Chat */}
           <TicketChat
@@ -336,7 +339,7 @@ export default async function TechnicianTicketDetailPage({
           )}
 
           {/* Proof Attachments — shown below working time */}
-          <ProofAttachmentsCard attachments={proofAttachments} />
+          <ProofAttachmentsCard attachments={proofAttachments} buildTicket={isBuildTicket(ticket.ticket_type, ticket.device_type)} />
 
           {/* Parts fitted — always on a service ticket; on a cleaning or upgrade
               ticket only once an add-on part was billed (owner, 2026-11-20). */}

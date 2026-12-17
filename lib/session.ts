@@ -11,6 +11,7 @@ import {
   decrypt,
   encrypt,
   sessionCookieOptions,
+  signedAfter,
   type SessionPayload,
 } from "@/lib/session-token";
 
@@ -89,10 +90,14 @@ export async function verifySessionPayload(
 ): Promise<SessionPayload | null> {
   const user = await db.user.findUnique({
     where: { id: payload.userId },
-    select: { is_active: true, role: true, name: true, email: true },
+    select: { is_active: true, role: true, name: true, email: true, sessions_valid_after: true },
   });
   if (!user || !user.is_active) return null;
   if (user.role !== payload.role) return null;
+  // Everyone signed out once (a release note to read at the next login): a
+  // cookie signed before the moment no longer holds. One without `iat` cannot
+  // say when it was signed, so it does not hold either.
+  if (user.sessions_valid_after && !signedAfter(payload.iat, user.sessions_valid_after)) return null;
 
   if (payload.sso) {
     if (!(await ensureSsoSessionActive(payload.sso))) return null;

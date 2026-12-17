@@ -18,6 +18,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useDraft, useDraftKey } from "@/lib/draft";
 import { MAX_BUILD_PHOTOS, MAX_UNIT_PHOTOS } from "@/lib/attachment-kind";
+import { BUILD_PHOTO_GUIDE, MAX_DEVICE_TYPE_OTHER, MIN_BUILD_PHOTOS } from "@/lib/pc-build-quote/build-ticket";
 import { MAX_PC_COMPONENTS, restorePickedItems, toPosted, type PickedItem } from "@/lib/catalog/picked-items";
 import type { UploadedQuote } from "@/lib/pc-build-quote/parse";
 import { isHandledActionError } from "@/lib/navigation-signal";
@@ -72,6 +73,19 @@ const DEVICES: { id: DeviceGroup; label: string }[] = [
   { id: "Printer", label: "Printer" },
   { id: "Other_Device", label: "Lainnya" },
 ];
+/**
+ * An Upgrade asks only what it is done on (owner, 2026-12-17): a Rakitan PC —
+ * worked from its quotation like a build — a laptop, or anything else typed
+ * by hand ("PC AIO"). No Office/Gaming split.
+ */
+const UPGRADE_DEVICES: { id: DeviceGroup; label: string }[] = [
+  { id: "PC_Office", label: "Rakitan PC" },
+  { id: "Laptop_Office", label: "Laptop" },
+  { id: "Other_Device", label: "Lainnya" },
+];
+/** The Upgrade choice a device picked for another type stands for, or none. */
+const asUpgradeDevice = (d: DeviceGroup | ""): DeviceGroup | "" =>
+  d === "PC_Office" || d === "PC_Gaming" ? "PC_Office" : d === "Laptop_Office" || d === "Laptop_Gaming" ? "Laptop_Office" : d === "Other_Device" ? d : "";
 const isLaptop = (d: DeviceGroup | "") => d === "Laptop_Office" || d === "Laptop_Gaming";
 const isPc = (d: DeviceGroup | "") => d === "PC_Office" || d === "PC_Gaming";
 const ACCESSORIES = ["Charger", "Tas", "Mouse", "Box", "Kabel power"];
@@ -162,6 +176,8 @@ export default function QuickTicketForm({
   // 1. Pekerjaan
   const [ticketType, setTicketType] = useState<TicketType | "">("");
   const [device, setDevice] = useState<DeviceGroup | "">("");
+  // An Upgrade under "Lainnya": what the device is, as typed ("PC AIO").
+  const [deviceTypeOther, setDeviceTypeOther] = useState("");
   const [owner, setOwner] = useState<"customer" | "store_stock">("customer");
   const [stockOrigin, setStockOrigin] = useState("");
   const [cleaningPackage, setCleaningPackage] = useState("");
@@ -214,12 +230,17 @@ export default function QuickTicketForm({
   const isClaim = ticketType === "warranty_claim";
   const isStoreStock = isClaim && owner === "store_stock";
   const isBuild = ticketType === "pc_build";
+  const isUpgrade = ticketType === "upgrade";
+  const isUpgradeOther = isUpgrade && device === "Other_Device";
+  // A Rakit PC ticket and an Upgrade on a Rakitan PC: from the quotation, with
+  // the build's intake photos (lib/pc-build-quote/build-ticket).
+  const needsQuote = isBuild || (isUpgrade && isPc(device));
   const store = storeLocations.find((s) => s.id === storeLocationId) ?? null;
   const isTechnician = technicians.some((t) => t.id === currentUserId);
 
   // ── Draft: the whole form, kept per account, restored on its own ──────────
   const draftData = {
-    ticketType, device, owner, stockOrigin, cleaningPackage, selectedUpgrades, upgradeItems,
+    ticketType, device, deviceTypeOther, owner, stockOrigin, cleaningPackage, selectedUpgrades, upgradeItems,
     deviceName, deviceCatalog, deviceSn, accessories, otherAccessory, conditions, purchaseDate,
     photoUrls, invoiceUrls, quote, pcComponents, buildPhotoUrls, complaints, notes, phone, noPhone,
     noPhoneReason, customerName, customerEmail, storeLocationId, assignee, technicianId, salesId, salesName,
@@ -231,7 +252,8 @@ export default function QuickTicketForm({
     const d = draft.offer.data as typeof draftData;
     setRestoredAt(draft.offer.savedAt);
     // Drafts from before 2026-11-14 held "Laptop"/"PC"; those are asked again.
-    setTicketType(d.ticketType); setDevice(DEVICES.some((x) => x.id === d.device) ? d.device : ""); setOwner(d.owner);
+    setTicketType(d.ticketType); setDevice(DEVICES.some((x) => x.id === d.device) ? (d.ticketType === "upgrade" ? asUpgradeDevice(d.device) : d.device) : ""); setOwner(d.owner);
+    setDeviceTypeOther(d.deviceTypeOther ?? "");
     setStockOrigin(d.stockOrigin); setCleaningPackage(d.cleaningPackage); setSelectedUpgrades(d.selectedUpgrades);
     setUpgradeItems(Object.fromEntries(Object.entries(d.upgradeItems ?? {}).map(([k, v]) => [k, restorePickedItems(v).slice(0, 1)])));
     setDeviceName(d.deviceName); setDeviceCatalog(d.deviceCatalog ?? null); setDeviceSn(d.deviceSn);
@@ -269,12 +291,10 @@ export default function QuickTicketForm({
       setNoPhone(false);
     }
     if (t !== "warranty_claim") setOwner("customer");
+    if (t === "upgrade") setDevice((d) => asUpgradeDevice(d));
     if (t !== "pc_build" && pickupMethod === "courier") setPickupMethod("self_pickup");
   };
-  const deviceAllowed = (d: DeviceGroup) => {
-    if (ticketType === "upgrade") return isLaptop(d) || isPc(d);
-    return true;
-  };
+  const deviceChoices = isUpgrade ? UPGRADE_DEVICES : DEVICES;
   const pickComplaint = (c: string) => {
     const on = complaints.includes(c);
     setComplaints(toggle(complaints, c));
@@ -301,6 +321,7 @@ export default function QuickTicketForm({
     if (!ticketType) e.ticketType = "Pilih jenis pekerjaan.";
     if (ticketType && !isBuild && !device) e.device = "Pilih perangkat.";
     if (ticketType === "cleaning" && !cleaningPackage) e.cleaningPackage = "Pilih paket cleaning.";
+    if (isUpgradeOther && !deviceTypeOther.trim()) e.deviceTypeOther = "Tulis jenis perangkatnya, mis. PC AIO.";
     if (ticketType === "upgrade" && selectedUpgrades.length === 0) e.upgrades = "Pilih minimal satu upgrade.";
     if (isStoreStock && !stockOrigin.trim()) e.stockOrigin = "Asal stok wajib diisi.";
     // The RMA desk and the vendor work from this name; a claim without one
@@ -308,11 +329,12 @@ export default function QuickTicketForm({
     if (isClaim && !deviceCatalog && !deviceName.trim()) e.deviceName = "Nama unit wajib untuk klaim garansi.";
     if (isClaim && !deviceSn.trim()) e.deviceSn = "SN wajib untuk klaim garansi.";
     if (isClaim && !isStoreStock && !purchaseDate) e.purchaseDate = "Tanggal pembelian wajib untuk klaim garansi.";
-    // Every build comes from its quotation (owner, 2026-11-18); short, like the other lines of the summary.
-    if (isBuild && !quote) e.quote = "Muat quotation rakitan dulu (kode atau PDF).";
-    if (isBuild && quote) {
-      if (!quoteFullyChecked(quote, quoteChecked)) e.quote = "Centang setiap komponen yang sesuai dengan barang yang dibawa.";
-      if (buildPhotoUrls.length === 0) e.buildPhotos = "Lampirkan foto komponen rakitan.";
+    // Every build comes from its quotation (owner, 2026-11-18), and so does an
+    // Upgrade on a Rakitan PC (2026-12-17); short, like the other lines of the summary.
+    if (needsQuote && !quote) e.quote = isBuild ? "Muat quotation rakitan dulu (kode atau PDF)." : "Muat quotation upgrade dulu (kode atau PDF).";
+    if (needsQuote && quote) {
+      if (!quoteFullyChecked(quote, quoteChecked)) e.quote = "Centang setiap barang yang sesuai dengan yang dibawa.";
+      if (buildPhotoUrls.length < MIN_BUILD_PHOTOS) e.buildPhotos = `Lampirkan minimal ${MIN_BUILD_PHOTOS} foto rakitan & komponen.`;
     }
     if ((ticketType === "service" || isClaim) && !notes.trim()) e.notes = "Tulis keluhan customer.";
     // A PC build is answered for by its sales; the customer is optional
@@ -365,17 +387,16 @@ export default function QuickTicketForm({
       }
       fd.append("ticket_type", ticketType);
       fd.append("device_type", finalDeviceType());
+      if (isUpgradeOther) fd.append("device_type_other", deviceTypeOther.trim());
       fd.append("pickup_method", pickupMethod);
       if (deviceName) fd.append("device_name", deviceName);
       if (deviceCatalog) fd.append("device_catalog_item_id", String(deviceCatalog.id));
       if (deviceSn.trim()) fd.append("device_sn", deviceSn.trim());
       if (isClaim && purchaseDate) fd.append("purchase_date", purchaseDate);
-      if (isBuild) {
-        fd.append("pc_components_json", JSON.stringify(pcComponents.map(toPosted)));
-        if (quote) {
-          appendQuoteFields(fd, quote, quoteChecked);
-          buildPhotoUrls.forEach((u) => fd.append("build_photo_urls", u));
-        }
+      if (isBuild) fd.append("pc_components_json", JSON.stringify(pcComponents.map(toPosted)));
+      if (needsQuote && quote) {
+        appendQuoteFields(fd, quote, quoteChecked);
+        buildPhotoUrls.forEach((u) => fd.append("build_photo_urls", u));
       }
       if (conditions.length) fd.append("device_condition", conditions.join(", "));
       const acc = [...accessories, ...(otherAccessory.trim() ? [otherAccessory.trim()] : [])];
@@ -429,7 +450,7 @@ export default function QuickTicketForm({
     <div className="flex flex-col gap-3">
       <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
         <dt className="text-muted-foreground">Pekerjaan</dt>
-        <dd className="font-medium">{typeLabel ? `${typeLabel}${device && !isBuild ? ` · ${DEVICES.find((x) => x.id === device)?.label}` : ""}${isStoreStock ? " · stok toko" : ""}` : "—"}</dd>
+        <dd className="font-medium">{typeLabel ? `${typeLabel}${device && !isBuild ? ` · ${isUpgradeOther && deviceTypeOther.trim() ? deviceTypeOther.trim() : deviceChoices.find((x) => x.id === device)?.label}` : ""}${isStoreStock ? " · stok toko" : ""}` : "—"}</dd>
         {isBuild ? (
           <>
             <dt className="text-muted-foreground">Komponen</dt>
@@ -506,12 +527,27 @@ export default function QuickTicketForm({
             {ticketType && !isBuild && (
               <Group label="Perangkat" required error={showErr("device")}>
                 <div className="flex flex-wrap gap-2">
-                  {DEVICES.filter((d) => deviceAllowed(d.id)).map((d) => (
+                  {deviceChoices.map((d) => (
                     <Chip key={d.id} on={device === d.id} onClick={() => setDevice(d.id)}>
                       {d.label}
                     </Chip>
                   ))}
                 </div>
+                {isUpgradeOther && (
+                  <FormField label="Jenis perangkat" htmlFor={`${uid}-kind`} required help="Ketik sendiri, mis. PC AIO, Mini PC." error={showErr("deviceTypeOther")}>
+                    <Input
+                      id={`${uid}-kind`}
+                      value={deviceTypeOther}
+                      onChange={(e) => setDeviceTypeOther(e.target.value)}
+                      maxLength={MAX_DEVICE_TYPE_OTHER}
+                      placeholder="PC AIO"
+                      className="bg-card"
+                    />
+                  </FormField>
+                )}
+                {isUpgrade && device === "PC_Office" && (
+                  <p className="text-sm text-muted-foreground">Upgrade Rakitan PC dibuat dari quotation e-commerce, seperti Rakit PC.</p>
+                )}
               </Group>
             )}
 
@@ -565,14 +601,14 @@ export default function QuickTicketForm({
               </Group>
             )}
 
-            {isBuild && (
+            {needsQuote && (
               <div className="flex flex-col gap-4">
-                <Group label="Quotation" required error={showErr("quote")}>
+                <Group label={isBuild ? "Quotation" : "Quotation upgrade"} required error={showErr("quote")}>
                   <QuoteChecklist
                     quote={quote}
                     onQuoteChange={(q) => {
                       setQuote(q);
-                      if (q?.salesName && !salesName.trim()) setSalesName(q.salesName);
+                      if (isBuild && q?.salesName && !salesName.trim()) setSalesName(q.salesName);
                       if (q?.customer && !customerName.trim()) setCustomerName(q.customer);
                       // "+62812…" → the digits after the box's own +62 prefix.
                       if (q?.customerPhone && !phone && !noPhone) setPhone(q.customerPhone.replace(/^\+62/, "").slice(0, 13));
@@ -582,7 +618,7 @@ export default function QuickTicketForm({
                     apiEnabled={quoteApiEnabled}
                   />
                 </Group>
-                {quote && (
+                {isBuild && quote && (
                 <Group label="Komponen tambahan" hint="(opsional: barang yang dibawa tetapi tidak ada di quotation)">
                   <CatalogItemList
                     items={pcComponents}
@@ -597,8 +633,17 @@ export default function QuickTicketForm({
                 </Group>
                 )}
                 {quote && (
-                  <Group label="Foto komponen yang dibawa" required hint={`(maks ${MAX_BUILD_PHOTOS})`} error={showErr("buildPhotos")}>
+                  <Group
+                    label={BUILD_PHOTO_GUIDE.intake.title}
+                    required
+                    hint={`(minimal ${MIN_BUILD_PHOTOS}, maks ${MAX_BUILD_PHOTOS})`}
+                    error={showErr("buildPhotos")}
+                  >
+                    <p className="text-sm text-muted-foreground">{BUILD_PHOTO_GUIDE.intake.text}</p>
                     <FileUpload value={buildPhotos} onChange={onUpload(setBuildPhotos, setBuildPhotoUrls)} maxFiles={MAX_BUILD_PHOTOS} accept="image/*,image/heic,image/heif" />
+                    <p className={cn("text-xs", buildPhotoUrls.length >= MIN_BUILD_PHOTOS ? "text-tone-green-fg" : "text-muted-foreground")}>
+                      {buildPhotoUrls.length} dari minimal {MIN_BUILD_PHOTOS} foto terunggah.
+                    </p>
                     {buildPhotos.length === 0 && buildPhotoUrls.length > 0 && <p className="text-xs text-muted-foreground">{buildPhotoUrls.length} foto dari draf sudah terunggah.</p>}
                   </Group>
                 )}

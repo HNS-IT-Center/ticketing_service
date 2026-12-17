@@ -1,0 +1,70 @@
+/**
+ * Which tickets are worked like a PC build, and what their photos are
+ * (owner, 2026-12-17).
+ *
+ * A Rakit PC ticket, and an Upgrade on a Rakitan PC, are both opened from the
+ * e-commerce quotation and carry three sets of photos:
+ *
+ *   1. Lampiran — at intake, at least MIN_BUILD_PHOTOS: the build as on the
+ *      quotation and every component brought in (AttachmentKind build_photo).
+ *   2. First Build — the components laid out BEFORE assembly. Required before
+ *      work starts (`waiting → on_progress`), on both status actions.
+ *   3. Selesai — sent with "Mark Done": the finished build, everything fitted.
+ *      This is the cashier's "rakitan jadi" (lib/stock.ts).
+ *
+ * An Upgrade on a laptop, or on a device typed under "Lainnya" (a PC AIO), is
+ * none of this: it is opened as before.
+ *
+ * Pure, so both forms, the server and the ticket pages read one copy.
+ */
+
+const PC_DEVICES = new Set(["PC_Office", "PC_Gaming"]);
+
+/** A desktop PC, office or gaming. */
+export function isPcDevice(deviceType: string | null | undefined): boolean {
+  return Boolean(deviceType && PC_DEVICES.has(deviceType));
+}
+
+/** Worked like a PC build: from a quotation, with intake, first-build and finished photos. */
+export function isBuildTicket(ticketType: string | null | undefined, deviceType: string | null | undefined): boolean {
+  return ticketType === "pc_build" || (ticketType === "upgrade" && isPcDevice(deviceType));
+}
+
+/** Intake photos of the build and its components, at least this many. */
+export const MIN_BUILD_PHOTOS = 3;
+
+export const UPGRADE_PC_NEEDS_QUOTE =
+  "Upgrade Rakitan PC wajib dibuat dari quotation. Masukkan kode quotation atau unggah PDF-nya, lalu centang setiap barang yang dibawa.";
+
+export const BUILD_PHOTOS_TOO_FEW =
+  `Lampirkan minimal ${MIN_BUILD_PHOTOS} foto: rakitan sesuai quotation dan setiap komponen yang dibawa.`;
+
+export const FIRST_BUILD_BEFORE_START =
+  "Upload dulu Foto Sebelum Dirakit (First Build): semua komponen disusun sebelum dirakit. Setelah itu baru bisa mulai kerja.";
+
+/** The longest typed device kind for an Upgrade under "Lainnya", e.g. "PC AIO". */
+export const MAX_DEVICE_TYPE_OTHER = 60;
+
+/**
+ * What each set of photos is, as told on screen — one copy, so the form, the
+ * photo card and the done dialog say the same thing.
+ */
+export const BUILD_PHOTO_GUIDE = {
+  intake: {
+    title: "Lampiran: foto rakitan & komponen",
+    text: `Minimal ${MIN_BUILD_PHOTOS} foto: rakitan sesuai quotation (PDF) dan foto setiap komponen yang dibawa/dipakai.`,
+  },
+  firstBuild: {
+    title: "Foto Sebelum Dirakit (First Build)",
+    text: "Semua komponen disusun/dijejerkan sebelum dirakit. Wajib diupload sebelum Start Work.",
+  },
+  done: {
+    title: "Foto Rakitan Selesai",
+    text: "Rakitan yang sudah jadi, semua komponen terpasang. Dikirim saat Mark Done dan dipakai kasir sebagai foto rakitan jadi.",
+  },
+} as const;
+
+/** The device as shown on a ticket: the kind typed under "Lainnya" when there is one. */
+export function deviceTypeText(deviceType: string, deviceTypeOther?: string | null): string {
+  return deviceTypeOther?.trim() ? deviceTypeOther.trim() : deviceType.replace(/_/g, " ");
+}

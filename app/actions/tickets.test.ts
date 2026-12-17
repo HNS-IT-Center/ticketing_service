@@ -505,8 +505,8 @@ describe("createTicketAction — PC build components and upgrade items from the 
         },
       },
     });
-  const build = (sn: string, extra: Record<string, string | null>) =>
-    claimForm({
+  const build = (sn: string, extra: Record<string, string | null>) => {
+    const fd = claimForm({
       ticket_type: "pc_build",
       device_type: "PC_Office",
       device_sn: sn,
@@ -516,6 +516,10 @@ describe("createTicketAction — PC build components and upgrade items from the 
       build_photo_urls: "https://r2.test/temp/u/build.jpg",
       ...extra,
     });
+    // At least three photos of the build and its components (2026-12-17).
+    for (const n of ["b", "c"]) fd.append("build_photo_urls", `https://r2.test/temp/u/build-${n}.jpg`);
+    return fd;
+  };
   const upgrade = (sn: string, extra: Record<string, string | null>) =>
     claimForm({ ticket_type: "upgrade", device_sn: sn, purchase_date: null, ...extra });
   const byName = <T extends { component_name: string }>(rows: T[]) => [...rows].sort((a, b) => a.component_name.localeCompare(b.component_name));

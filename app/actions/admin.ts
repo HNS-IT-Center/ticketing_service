@@ -4,6 +4,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { db } from "@/lib/db";
+import { FIRST_BUILD_BEFORE_START, isBuildTicket } from "@/lib/pc-build-quote/build-ticket";
 import { requireRole, requireSession } from "@/lib/session";
 import { sendTicketStatusEmail } from "@/lib/email";
 import { publicTicketPath } from "@/lib/routes";
@@ -353,6 +354,7 @@ export async function adminUpdateTicketStatusAction(
       cleaning_detail: true,
       charges: JOB_POINT_CHARGES,
       time_logs: { select: { event: true }, orderBy: { created_at: "asc" } },
+      pc_build_detail: { select: { first_build_url: true } },
     },
   });
   if (!ticket) return { error: "Ticket not found" };
@@ -398,6 +400,19 @@ export async function adminUpdateTicketStatusAction(
   // the work is still at a vendor.
   if (newStatus === "done" && billHoldsExternalWork(ticket.ticket_type) && (await hasExternalWorkOutstanding(ticket.id))) {
     return { error: EXTERNAL_WORK_OUTSTANDING };
+  }
+
+  // A Rakit PC ticket, or an Upgrade on a Rakitan PC, does not start before
+  // its First Build photo — the components laid out before assembly — is in
+  // (owner, 2026-12-17). Only the move out of `waiting`: a ticket already at
+  // work is not stopped by it.
+  if (
+    newStatus === "on_progress" &&
+    ticket.status === "waiting" &&
+    isBuildTicket(ticket.ticket_type, ticket.device_type) &&
+    !ticket.pc_build_detail?.first_build_url
+  ) {
+    return { error: FIRST_BUILD_BEFORE_START };
   }
 
   await db.$transaction([

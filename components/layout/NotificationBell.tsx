@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ticketHrefForPortal, type Portal } from "@/lib/routes";
 import { cn } from "@/lib/utils";
+import { OPEN_ANNOUNCEMENT_EVENT } from "@/lib/announcements/body";
 
 /**
  * How often the unread count is refetched, in milliseconds.
@@ -203,6 +204,28 @@ export default function NotificationBell({ role }: { role: string }) {
                   : role === "technician"
                     ? "/technician/dashboard"
                     : "/";
+
+                // A release note opens its pop-up again instead of a page.
+                if (n.type === "announcement") {
+                  return (
+                    <button
+                      key={n.id}
+                      type="button"
+                      className={cn(
+                        "block w-full border-b border-border px-4 py-3 text-left text-sm text-foreground outline-none last:border-b-0 hover:bg-muted focus-visible:bg-muted",
+                        !n.is_read && "bg-secondary/60",
+                      )}
+                      onClick={() => {
+                        handleNotificationClick(n);
+                        window.dispatchEvent(new Event(OPEN_ANNOUNCEMENT_EVENT));
+                      }}
+                    >
+                      <div className={n.is_read ? "font-normal" : "font-semibold"}>📣 Pembaruan aplikasi</div>
+                      {n.message && <div className="mt-0.5 text-[0.8125rem] text-muted-foreground">{n.message}</div>}
+                      <div className="mt-1 text-[0.8125rem] text-muted-foreground">{new Date(n.created_at).toLocaleString()}</div>
+                    </button>
+                  );
+                }
 
                 const notifLabel =
                   n.type === "schedule"

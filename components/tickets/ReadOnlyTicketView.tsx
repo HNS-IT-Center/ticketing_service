@@ -1,4 +1,5 @@
 import { requestNow } from "@/lib/clock";
+import { deviceTypeText, isBuildTicket } from "@/lib/pc-build-quote/build-ticket";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Eye } from "lucide-react";
@@ -142,7 +143,7 @@ export async function ReadOnlyTicketView({
       <TicketHeader
         code={ticket.ticket_code}
         badge={<Badge variant={ticket.status} technicianId={ticket.technician_id} isPaused={isPaused} />}
-        subtitle={`${ticket.ticket_type.replace("_", " ")} • ${ticket.device_type.replace(/_/g, " ")} • ${ticket.store_location?.name ?? "—"} • Teknisi: ${ticket.technician?.name ?? "belum ada"}`}
+        subtitle={`${ticket.ticket_type.replace("_", " ")} • ${deviceTypeText(ticket.device_type, ticket.device_type_other)} • ${ticket.store_location?.name ?? "—"} • Teknisi: ${ticket.technician?.name ?? "belum ada"}`}
         deviceName={ticket.device_name}
         deviceSku={ticket.device_sku}
         deviceSn={ticket.device_sn}
@@ -181,7 +182,7 @@ export async function ReadOnlyTicketView({
           <UpgradesCard details={ticket.upgrade_details} />
           <PcComponentsCard components={ticket.pc_components} detail={ticket.pc_build_detail} />
           {/* The finished build and its revision, as the technician uploaded them. */}
-          {ticket.ticket_type === "pc_build" && (
+          {isBuildTicket(ticket.ticket_type, ticket.device_type) && (
             <PcBuildHandover
               readOnly
               ticketId={ticket.id}
@@ -194,7 +195,7 @@ export async function ReadOnlyTicketView({
             />
           )}
           {ticket.rma_case && <RmaStatusCard rmaCase={ticket.rma_case} now={rmaNow} claimOpenedAt={ticket.created_at} />}
-          <AttachmentsCard attachments={regularAttachments} />
+          <AttachmentsCard attachments={regularAttachments} buildTicket={isBuildTicket(ticket.ticket_type, ticket.device_type)} />
         </div>
 
         <div className="flex min-w-0 flex-col gap-6">
@@ -203,7 +204,7 @@ export async function ReadOnlyTicketView({
             // eslint-disable-next-line react-hooks/purity -- server component, read once
             <WorkingTimeDisplay timeLogs={serializedTimeLogs} isDone={isDone} serverNow={Date.now()} />
           )}
-          <ProofAttachmentsCard attachments={proofAttachments} />
+          <ProofAttachmentsCard attachments={proofAttachments} buildTicket={isBuildTicket(ticket.ticket_type, ticket.device_type)} />
           {(ticket.ticket_type === "service" ||
             (billHoldsParts(ticket.ticket_type) && ticket.replaced_parts.length > 0)) && (
             <ReplacedPartsPanel

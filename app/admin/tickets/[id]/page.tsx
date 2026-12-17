@@ -1,4 +1,5 @@
 import LinkQuoteButton from "@/components/pc-build/LinkQuoteButton";
+import { deviceTypeText, isBuildTicket } from "@/lib/pc-build-quote/build-ticket";
 import { requirePage } from "@/lib/page-access";
 import { requestNow } from "@/lib/clock";
 import { inScope, storeScopeFor } from "@/lib/store-scope-server";
@@ -220,7 +221,7 @@ export default async function AdminTicketDetailPage({
             </span>
           )
         }
-        subtitle={`${ticket.ticket_type.replace(/_/g, " ")} • ${ticket.device_type.replace(/_/g, " ")}`}
+        subtitle={`${ticket.ticket_type.replace(/_/g, " ")} • ${deviceTypeText(ticket.device_type, ticket.device_type_other)}`}
         deviceName={ticket.device_name}
         deviceSku={ticket.device_sku}
         deviceSn={ticket.device_sn}
@@ -393,7 +394,7 @@ export default async function AdminTicketDetailPage({
           />
 
           {/* PC Build Handover Verification */}
-          {ticket.ticket_type === "pc_build" && (
+          {isBuildTicket(ticket.ticket_type, ticket.device_type) && (
             <PcBuildHandover
               ticketId={ticket.id}
               firstBuildUrl={ticket.pc_build_detail?.first_build_url ?? null}
@@ -406,7 +407,7 @@ export default async function AdminTicketDetailPage({
           )}
 
           {/* Regular Attachments */}
-          <AttachmentsCard attachments={regularAttachments} />
+          <AttachmentsCard attachments={regularAttachments} buildTicket={isBuildTicket(ticket.ticket_type, ticket.device_type)} />
 
           {/* Chat */}
           <TicketChat
@@ -433,7 +434,7 @@ export default async function AdminTicketDetailPage({
           )}
 
           {/* Proof Attachments — shown below working time */}
-          <ProofAttachmentsCard attachments={proofAttachments} />
+          <ProofAttachmentsCard attachments={proofAttachments} buildTicket={isBuildTicket(ticket.ticket_type, ticket.device_type)} />
 
           {/* Assignment panel (Admin only) — first after the customer on a phone */}
           {isAdmin && (

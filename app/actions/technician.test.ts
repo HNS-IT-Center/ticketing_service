@@ -355,3 +355,43 @@ describe("guard 3 — no effect on other ticket types", () => {
     expect(detail?.ineligibility_reason).toBeNull();
   });
 });
+
+describe("a build does not start before its First Build photo (2026-12-17)", () => {
+  async function makeBuild(type: "pc_build" | "upgrade", deviceType: "PC_Office" | "Laptop_Office", firstBuild: string | null) {
+    const t = await db.ticket.create({
+      data: {
+        ticket_code: `${RUN}_${Math.random().toString(36).slice(2, 10)}`,
+        ticket_type: type,
+        device_type: deviceType,
+        status: "waiting",
+        technician_id: technicianId,
+        pickup_method: "self_pickup",
+        ...(firstBuild !== undefined ? { pc_build_detail: { create: { first_build_url: firstBuild } } } : {}),
+      },
+      select: { id: true },
+    });
+    return t.id;
+  }
+  const start = (id: string) => updateTicketStatusAction(statusForm(id, "on_progress", { eventAction: "START" }));
+
+  it.each([
+    ["pc_build", "PC_Office"],
+    ["upgrade", "PC_Office"],
+  ] as const)("refuses to start a %s on %s without it, and writes nothing", async (type, device) => {
+    const id = await makeBuild(type, device, null);
+    expect(await start(id)).toEqual({ error: expect.stringContaining("Foto Sebelum Dirakit (First Build)") });
+    expect(await db.ticket.findUnique({ where: { id }, select: { status: true } })).toEqual({ status: "waiting" });
+    expect(await db.ticketStatusLog.count({ where: { ticket_id: id } })).toBe(0);
+  });
+
+  it("starts once the photo is in", async () => {
+    const id = await makeBuild("pc_build", "PC_Office", "https://r2.test/tickets/x/first-build_X_a.jpg");
+    expect(await start(id)).not.toHaveProperty("error");
+    expect(await db.ticket.findUnique({ where: { id }, select: { status: true } })).toEqual({ status: "on_progress" });
+  });
+
+  it("leaves a laptop upgrade alone", async () => {
+    const id = await makeBuild("upgrade", "Laptop_Office", null);
+    expect(await start(id)).not.toHaveProperty("error");
+  });
+});

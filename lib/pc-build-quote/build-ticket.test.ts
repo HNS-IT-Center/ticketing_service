@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { deviceTypeText, isBuildTicket } from "./build-ticket";
+import { attachmentLabelOf } from "@/components/tickets/proof";
+import { signedAfter } from "@/lib/session-token";
+
+describe("isBuildTicket", () => {
+  it("is a Rakit PC ticket, or an Upgrade on a Rakitan PC", () => {
+    expect(isBuildTicket("pc_build", "PC_Office")).toBe(true);
+    expect(isBuildTicket("upgrade", "PC_Office")).toBe(true);
+    expect(isBuildTicket("upgrade", "PC_Gaming")).toBe(true);
+  });
+  it("is not a laptop upgrade, an 'other' upgrade, nor any other type", () => {
+    expect(isBuildTicket("upgrade", "Laptop_Office")).toBe(false);
+    expect(isBuildTicket("upgrade", "Other_Device")).toBe(false);
+    expect(isBuildTicket("service", "PC_Office")).toBe(false);
+    expect(isBuildTicket("cleaning", "PC_Gaming")).toBe(false);
+  });
+});
+
+describe("deviceTypeText", () => {
+  it("shows the typed kind when there is one", () => {
+    expect(deviceTypeText("Other_Device", " PC AIO ")).toBe("PC AIO");
+    expect(deviceTypeText("PC_Office", null)).toBe("PC Office");
+  });
+});
+
+describe("attachmentLabelOf", () => {
+  const R2 = "https://files.example/tickets/t1/";
+  it("labels by kind first, then by the stored name", () => {
+    expect(attachmentLabelOf({ file_url: R2 + "a.jpg", kind: "build_photo" })).toBe("Foto Komponen");
+    expect(attachmentLabelOf({ file_url: R2 + "q.pdf", kind: "quotation" })).toBe("Quotation");
+    expect(attachmentLabelOf({ file_url: R2 + "first-build_NGW-1_a.webp", kind: null })).toBe("Sebelum Dirakit");
+    expect(attachmentLabelOf({ file_url: R2 + "revision-2_NGW-1_a.jpg", kind: null })).toBe("Revisi Rakitan");
+    expect(attachmentLabelOf({ file_url: R2 + "foto.jpg", kind: null })).toBeNull();
+  });
+});
+
+describe("signedAfter", () => {
+  const cutoff = new Date("2026-12-17T03:00:00.500Z");
+  it("refuses a cookie signed before everyone was signed out, or one that cannot say", () => {
+    expect(signedAfter(Date.parse("2026-12-17T02:59:59Z") / 1000, cutoff)).toBe(false);
+    expect(signedAfter(undefined, cutoff)).toBe(false);
+  });
+  it("keeps one signed in the same second or later", () => {
+    expect(signedAfter(Date.parse("2026-12-17T03:00:00Z") / 1000, cutoff)).toBe(true);
+    expect(signedAfter(Date.parse("2026-12-17T08:00:00Z") / 1000, cutoff)).toBe(true);
+  });
+});

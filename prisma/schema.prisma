@@ -118,6 +118,7 @@ enum NotificationType {
   rma_update  // RMA case moved to a new state
   needs_assignment // A new ticket has no technician yet; sent to the store's coordinators
   schedule    // Libur tetap: days off saved, a fixed replacement named, today's cover (no ticket)
+  announcement // A release note for everyone (Announcement, no ticket); reference_id = Announcement.id
 }
 
 enum CleaningPackage {
@@ -262,6 +263,11 @@ model User {
   // Matched on every SSO login; email is used only to make the first link.
   sso_sub      String?  @unique
 
+  // Sessions signed before this moment no longer hold (lib/session.ts): set
+  // for everyone by a migration that must sign every account out once, e.g.
+  // to show a release note at the next login (2026-12-17).
+  sessions_valid_after DateTime?
+
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 
@@ -292,6 +298,7 @@ model User {
   charges_updated    TicketCharge[]        @relation("ChargeUpdatedBy")
   sso_sessions       SsoSession[]
   rma_events         RmaEvent[]
+  announcements_read AnnouncementRead[]
 
   @@index([email])
   @@index([access_role_id])
@@ -312,6 +319,9 @@ model Ticket {
   service_category ServiceCategory?  // CS intake label (what customer came in for)
   status           TicketStatus @default(waiting)
   device_type      DeviceType
+  // An Upgrade on a device that is neither a laptop nor a Rakitan PC, as typed
+  // at intake ("PC AIO"); device_type is then Other_Device (2026-12-17).
+  device_type_other String? @db.VarChar(60)
 
   // Points taken off by an administrator (owner, 2026-11-13: tickets that look
   // made up keep their history but earn nothing). While set, the ticket is out
@@ -1341,4 +1351,29 @@ model ApiClient {
   revoked_at      DateTime?
   /// Written at most once a minute, so an admin can see the token is in use.
   last_used_at    DateTime?
+}
+
+// ─────────────────────────────────────────────
+// Release notes (2026-12-17): shown once as a pop-up to every staff member
+// and kept in the bell as a notification of type `announcement`. Written by a
+// migration, never from the app.
+model Announcement {
+  id         String   @id
+  title      String   @db.VarChar(191)
+  /// Lines: "## " starts a heading, "- " a bullet, anything else a paragraph.
+  body       String   @db.Text
+  created_at DateTime @default(now())
+
+  reads AnnouncementRead[]
+}
+
+model AnnouncementRead {
+  announcement_id String
+  announcement    Announcement @relation(fields: [announcement_id], references: [id], onDelete: Cascade)
+  user_id         String
+  user            User         @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  read_at         DateTime     @default(now())
+
+  @@id([announcement_id, user_id])
+  @@index([user_id])
 }

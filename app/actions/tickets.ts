@@ -32,6 +32,13 @@ import { parsePostedItems, parseUpgradeSelections, typedItems } from "@/lib/cata
 import { resolvePostedItems, type ResolvedItem } from "@/lib/catalog/resolve-picked";
 import { getTicketPoints } from "@/lib/points";
 import { PC_BUILD_NEEDS_QUOTE } from "@/lib/pc-build-quote/required";
+import {
+  BUILD_PHOTOS_TOO_FEW,
+  MAX_DEVICE_TYPE_OTHER,
+  MIN_BUILD_PHOTOS,
+  UPGRADE_PC_NEEDS_QUOTE,
+  isBuildTicket,
+} from "@/lib/pc-build-quote/build-ticket";
 import { isAdminRole } from "@/lib/admin-roles";
 
 const nanoid = customAlphabet("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", 8);
@@ -39,6 +46,108 @@ const nanoid = customAlphabet("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", 8);
 const IMAGE_URL = /\.(jpe?g|png|gif|webp|heic|heif)(\?.*)?$/i;
 
 
+
+/** A quotation as read again at intake, from the e-commerce API or the stored PDF. */
+type IntakeQuote = {
+  head: Omit<ParsedQuote, "lines">;
+  items: QuoteItem[];
+  /** The stored PDF; null for an API quotation. */
+  url: string | null;
+  /** The API body, kept as the record of what was checked; null for a PDF. */
+  api: EcommerceQuote | null;
+  /** Indexes of `items` the technician took out of the build: sold, not assembled. */
+  excluded: number[];
+};
+
+/** A quotation's service lines: the bill's, not things in the box. */
+function quoteServiceLines(quote: IntakeQuote) {
+  return quote.items
+    .filter((i) => i.kind === "service")
+    .map((i) => ({ name: i.name, sku: i.sku, quantity: i.quantity, unitPrice: i.unitPrice }));
+}
+
+/**
+ * The build header (TicketPcBuildDetail) and the goods ticked against the
+ * quotation, for a Rakit PC ticket and an Upgrade on a Rakitan PC.
+ *
+ * `first_build_url` starts empty: First Build is the photo of the components
+ * laid out before assembly, uploaded on the ticket before work starts — never
+ * an intake file (owner, 2026-12-17).
+ */
+async function writeQuoteBuild(
+  ticketId: string,
+  quote: IntakeQuote | null,
+  extraComponents: ResolvedItem[],
+  session: { userId: string; name: string },
+  typedSalesName: string | null,
+): Promise<void> {
+  await db.ticketPcBuildDetail.create({
+    data: {
+      ticket_id: ticketId,
+      ...(quote
+        ? {
+            quote_code: quote.head.code,
+            quote_url: quote.url,
+            quote_customer: quote.head.customer,
+            quote_sales_name: quote.head.salesName,
+            quote_total: quote.head.total,
+            quote_source: quote.api ? ("api" as const) : ("pdf" as const),
+            ...(quote.api
+              ? {
+                  quote_revision: quote.api.revision,
+                  quote_public_url: quote.api.publicUrl,
+                  quote_priced_at: Number.isNaN(Date.parse(quote.api.pricedAt)) ? null : new Date(quote.api.pricedAt),
+                  quote_snapshot: quote.api as unknown as Prisma.InputJsonValue,
+                }
+              : {}),
+            verified_at: new Date(),
+            verified_by_id: session.userId,
+            verified_by_name: session.name,
+          }
+        : typedSalesName
+          ? { quote_sales_name: typedSalesName }
+          : {}),
+    },
+  });
+  // The quotation's lines first, in its order, then anything added by hand.
+  // Its service lines are not things in the box: they are the bill's; and
+  // the lines taken out of the build are not the technician's.
+  const kept = quote ? buildIndexes(quote.items, quote.excluded) : [];
+  const componentRows = [
+    ...(quote?.items ?? []).filter((_, n) => kept.includes(n)).map((i) => ({
+      ticket_id: ticketId,
+      component_name: i.name,
+      catalog_item_id: i.catalogItemId,
+      sku: i.sku,
+      catalog_category: i.catalogCategory,
+      quantity: i.quantity,
+      quote_label: i.label,
+    })),
+    ...extraComponents.map((c) => ({
+      ticket_id: ticketId,
+      component_name: c.name,
+      catalog_item_id: c.catalog_item_id,
+      sku: c.sku,
+      catalog_category: c.catalog_category,
+      quantity: c.quantity,
+    })),
+  ];
+  if (componentRows.length > 0) await db.ticketPcBuildComponent.createMany({ data: componentRows });
+}
+
+/** The labour lines for the bill (lib/pc-build-quote/assembly), from the active Daftar Jasa. */
+async function writeLabour(
+  ticketId: string,
+  serviceLines: ReturnType<typeof quoteServiceLines> | null,
+  createdById: string,
+): Promise<void> {
+  const jobs = await db.serviceJob.findMany({
+    where: { is_active: true },
+    select: { id: true, name: true, points: true, default_price: true, accurate_sku: true },
+  });
+  const labour = pcBuildLabourCharges(ticketId, serviceLines, jobs, createdById);
+  if (labour.length > 0) await db.ticketCharge.createMany({ data: labour });
+}
 
 // ─── Create Ticket ─────────────────────────────────────────────────────────
 export async function createTicketAction(formData: FormData) {
@@ -78,6 +187,23 @@ export async function createTicketAction(formData: FormData) {
   const pickup_method = (formData.get("pickup_method") as string | null) || null;
   const terms_accepted = formData.get("terms_accepted") === "1";
   const technician_notes = (formData.get("technician_notes") as string | null) || null;
+
+  // A Rakit PC ticket, and an Upgrade on a Rakitan PC, are worked from the
+  // e-commerce quotation with intake, first-build and finished photos
+  // (lib/pc-build-quote/build-ticket, owner 2026-12-17).
+  const buildTicket = isBuildTicket(ticket_type, device_type);
+  // An Upgrade is on a Rakitan PC, a laptop, or a device typed under
+  // "Lainnya" (a PC AIO) — no Office/Gaming split any more.
+  const deviceTypeOther =
+    ticket_type === "upgrade" && device_type === "Other_Device"
+      ? ((formData.get("device_type_other") as string | null) ?? "").trim().replace(/\s+/g, " ")
+      : "";
+  if (ticket_type === "upgrade" && device_type === "Other_Device") {
+    if (!deviceTypeOther) return { error: "Tulis jenis perangkatnya, mis. PC AIO." };
+    if (deviceTypeOther.length > MAX_DEVICE_TYPE_OTHER) {
+      return { error: `Jenis perangkat maksimal ${MAX_DEVICE_TYPE_OTHER} karakter.` };
+    }
+  }
 
   // ── Warranty claim intake requirements ──
   // Enforced here rather than in the form alone: the RMA desk verifies the unit
@@ -182,22 +308,13 @@ export async function createTicketAction(formData: FormData) {
   // ticked as matching what was brought in, and the components photographed.
   // A mismatch is not recorded: the form sends the person back to have the
   // quotation revised. Its service lines are not ticked: they go on the bill.
-  let quote: {
-    head: Omit<ParsedQuote, "lines">;
-    items: QuoteItem[];
-    /** The stored PDF; null for an API quotation. */
-    url: string | null;
-    /** The API body, kept as the record of what was checked; null for a PDF. */
-    api: EcommerceQuote | null;
-    /** Indexes of `items` the technician took out of the build: sold, not assembled. */
-    excluded: number[];
-  } | null = null;
+  let quote: IntakeQuote | null = null;
   let quoteSales: { id: string; name: string } | null = null;
   let buildPhotoUrls: string[] = [];
   const quoteUrl = ((formData.get("quote_url") as string | null) || "").trim();
   const quoteRef = ((formData.get("quote_ref") as string | null) || "").trim();
   if (quoteUrl || quoteRef) {
-    if (ticket_type !== "pc_build") return { error: "Quotation rakitan hanya untuk tiket Build PC." };
+    if (!buildTicket) return { error: "Quotation rakitan hanya untuk tiket Rakit PC dan Upgrade Rakitan PC." };
     if (quoteRef) {
       const ref = parseQuoteRef(quoteRef);
       if (!ref || ref.by !== "code") return { error: "Kode quotation tidak valid. Muat ulang quotation-nya." };
@@ -243,9 +360,7 @@ export async function createTicketAction(formData: FormData) {
       };
     }
     buildPhotoUrls = (formData.getAll("build_photo_urls") as string[]).filter(Boolean);
-    if (buildPhotoUrls.length === 0) {
-      return { error: "Lampirkan foto komponen rakitan yang dibawa sebelum tiket dibuat." };
-    }
+    if (buildPhotoUrls.length < MIN_BUILD_PHOTOS) return { error: BUILD_PHOTOS_TOO_FEW };
     if (buildPhotoUrls.length > MAX_BUILD_PHOTOS) return { error: `Maksimal ${MAX_BUILD_PHOTOS} foto komponen rakitan.` };
     if (buildPhotoUrls.some((u) => !IMAGE_URL.test(u))) return { error: "Foto komponen rakitan harus berupa gambar." };
     // The quotation names its sales; a sales picked by hand on the form wins.
@@ -257,6 +372,10 @@ export async function createTicketAction(formData: FormData) {
   // before this rule are linked afterwards with "Tautkan quotation".
   if (ticket_type === "pc_build" && !quote) {
     return { error: PC_BUILD_NEEDS_QUOTE };
+  }
+  // The same for an Upgrade on a Rakitan PC (owner, 2026-12-17).
+  if (ticket_type === "upgrade" && buildTicket && !quote) {
+    return { error: UPGRADE_PC_NEEDS_QUOTE };
   }
   // The sales of a PC build, typed by name while sales still work in the
   // e-commerce system and have no account here (owner, 2026-11-14). Kept on the
@@ -307,7 +426,6 @@ export async function createTicketAction(formData: FormData) {
   const preuploadedUrls = (formData.getAll("preuploaded_urls") as string[]).filter(Boolean);
 
   let uploadedFiles: { publicUrl: string, fileType: "image" | "video" | "pdf" }[] = [];
-  let firstUploadedUrl: string | null = null;
 
   if (preuploadedUrls.length > 0) {
     // Mode 1: files already in R2 — just derive the type from extension
@@ -319,7 +437,6 @@ export async function createTicketAction(formData: FormData) {
         "pdf";
       return { publicUrl: url, fileType };
     });
-    firstUploadedUrl = uploadedFiles[0]?.publicUrl || null;
   } else {
     // Mode 2: raw files (legacy)
     const ticketFiles = (formData.getAll("ticket_files") as File[]).filter(f => f.size > 0);
@@ -342,7 +459,6 @@ export async function createTicketAction(formData: FormData) {
 
       try {
         uploadedFiles = (await Promise.all(uploadOps)).filter((f): f is { publicUrl: string, fileType: "image" | "video" | "pdf" } => f !== null);
-        firstUploadedUrl = uploadedFiles[0]?.publicUrl || null;
       } catch (err: any) {
         console.error("[UPLOAD ERROR]", err);
         return { error: `Failed to upload attachments. ${err.message}` };
@@ -362,6 +478,7 @@ export async function createTicketAction(formData: FormData) {
       user_id: session.userId,
       ticket_type: ticket_type as any,
       device_type: device_type as any,
+      device_type_other: deviceTypeOther || null,
       is_for_self: false,
       customer_type: customer_type as any,
       customer_name,
@@ -491,6 +608,16 @@ export async function createTicketAction(formData: FormData) {
       break;
     }
     case "upgrade": {
+      // An Upgrade on a Rakitan PC records its quotation and the goods ticked
+      // against it like a build; its quotation's service lines, when it has
+      // any, go on the bill (there is no assembly to add by default).
+      if (quote) {
+        const serviceLines = quoteServiceLines(quote);
+        followUps.push(
+          writeQuoteBuild(ticket.id, quote, [], session, null),
+          serviceLines.length > 0 ? writeLabour(ticket.id, serviceLines, session.userId) : Promise.resolve(),
+        );
+      }
       if (upgradeRows.length > 0) {
         followUps.push(
           db.ticketUpgradeDetail.createMany({
@@ -509,82 +636,11 @@ export async function createTicketAction(formData: FormData) {
       break;
     }
     case "pc_build": {
-      const pcOps: Promise<unknown>[] = [
-        db.ticketPcBuildDetail.create({
-          data: {
-            ticket_id: ticket.id,
-            // "First Build" is the technician's photo of the finished build; a
-            // quotation ticket's intake files are the PDF and component photos.
-            first_build_url: quote ? null : firstUploadedUrl,
-            ...(quote
-              ? {
-                  quote_code: quote.head.code,
-                  quote_url: quote.url,
-                  quote_customer: quote.head.customer,
-                  quote_sales_name: quote.head.salesName,
-                  quote_total: quote.head.total,
-                  quote_source: quote.api ? ("api" as const) : ("pdf" as const),
-                  ...(quote.api
-                    ? {
-                        quote_revision: quote.api.revision,
-                        quote_public_url: quote.api.publicUrl,
-                        quote_priced_at: Number.isNaN(Date.parse(quote.api.pricedAt)) ? null : new Date(quote.api.pricedAt),
-                        quote_snapshot: quote.api as unknown as Prisma.InputJsonValue,
-                      }
-                    : {}),
-                  verified_at: new Date(),
-                  verified_by_id: session.userId,
-                  verified_by_name: session.name,
-                }
-              : typedSalesName
-                ? { quote_sales_name: typedSalesName }
-                : {}),
-          },
-        }),
-      ];
-      // The quotation's lines first, in its order, then anything added by hand.
-      // Its service lines are not things in the box: they are the bill's; and
-      // the lines taken out of the build are not the technician's.
-      const kept = quote ? buildIndexes(quote.items, quote.excluded) : [];
-      const componentRows = [
-        ...(quote?.items ?? []).filter((_, n) => kept.includes(n)).map((i) => ({
-          ticket_id: ticket.id,
-          component_name: i.name,
-          catalog_item_id: i.catalogItemId,
-          sku: i.sku,
-          catalog_category: i.catalogCategory,
-          quantity: i.quantity,
-          quote_label: i.label,
-        })),
-        ...pcComponents.map((c) => ({
-          ticket_id: ticket.id,
-          component_name: c.name,
-          catalog_item_id: c.catalog_item_id,
-          sku: c.sku,
-          catalog_category: c.catalog_category,
-          quantity: c.quantity,
-        })),
-      ];
-      if (componentRows.length > 0) {
-        pcOps.push(db.ticketPcBuildComponent.createMany({ data: componentRows }));
-      }
-      // The assembly is the technician's job on the bill (lib/pc-build-quote/assembly).
-      const jobs = await db.serviceJob.findMany({
-        where: { is_active: true },
-        select: { id: true, name: true, points: true, default_price: true, accurate_sku: true },
-      });
-      const labour = pcBuildLabourCharges(
-        ticket.id,
-        quote
-          ? quote.items
-              .filter((i) => i.kind === "service")
-              .map((i) => ({ name: i.name, sku: i.sku, quantity: i.quantity, unitPrice: i.unitPrice }))
-          : null,
-        jobs,
-        session.userId,
+      followUps.push(
+        writeQuoteBuild(ticket.id, quote, pcComponents, session, typedSalesName),
+        // The assembly is the technician's job on the bill (lib/pc-build-quote/assembly).
+        writeLabour(ticket.id, quote ? quoteServiceLines(quote) : null, session.userId),
       );
-      if (labour.length > 0) pcOps.push(db.ticketCharge.createMany({ data: labour }));
-      followUps.push(Promise.all(pcOps));
       break;
     }
   }

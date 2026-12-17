@@ -16,7 +16,8 @@ import Badge from "@/components/ui/Badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TONE_CLASSES, type StatusTone } from "@/lib/status-display";
 import { cn, formatDateTime } from "@/lib/utils";
-import { fileNameOf, proofKindOf, type ProofKind } from "./proof";
+import { attachmentLabelOf, fileNameOf, proofKindOf, type AttachmentLabel, type ProofKind } from "./proof";
+import { BUILD_PHOTO_GUIDE } from "@/lib/pc-build-quote/build-ticket";
 import { GalleryTrigger, MediaGallery, type MediaItem } from "@/components/app/MediaGallery";
 
 /*
@@ -220,7 +221,16 @@ export function CustomerInfoCard({
   );
 }
 
-type AttachmentLike = { id: string; file_url: string; file_type: string; created_at?: Date | string };
+type AttachmentLike = { id: string; file_url: string; file_type: string; kind?: string | null; created_at?: Date | string };
+
+const ATTACHMENT_TONE: Record<AttachmentLabel, StatusTone> = {
+  Quotation: "red",
+  "Foto Komponen": "blue",
+  Nota: "amber",
+  "Foto Unit": "gray",
+  "Sebelum Dirakit": "violet",
+  "Revisi Rakitan": "violet",
+};
 
 /** The gallery's entries for a list of attachments, titled by `title`. */
 function mediaItems(attachments: AttachmentLike[], title: (a: AttachmentLike, i: number) => string): MediaItem[] {
@@ -232,15 +242,25 @@ function mediaItems(attachments: AttachmentLike[], title: (a: AttachmentLike, i:
   }));
 }
 
-/** Ordinary attachments, as thumbnails that open the file. */
-export function AttachmentsCard({ attachments }: { attachments: AttachmentLike[] }) {
+/**
+ * Ordinary attachments, as thumbnails that open the file, each labelled with
+ * what it is. On a build ticket the card says what its intake photos are.
+ */
+export function AttachmentsCard({ attachments, buildTicket = false }: { attachments: AttachmentLike[]; buildTicket?: boolean }) {
   if (attachments.length === 0) return null;
   return (
-    <DetailCard title={`Attachments (${attachments.length})`}>
-      <MediaGallery items={mediaItems(attachments, (a) => fileNameOf(a.file_url))}>
+    <DetailCard title={`Lampiran (${attachments.length})`}>
+      {buildTicket && <p className="-mt-1 mb-3 text-xs leading-relaxed text-muted-foreground">{BUILD_PHOTO_GUIDE.intake.text}</p>}
+      <MediaGallery
+        items={mediaItems(attachments, (a) => {
+          const label = attachmentLabelOf(a);
+          return label ? `${label} — ${fileNameOf(a.file_url)}` : fileNameOf(a.file_url);
+        })}
+      >
       <ul className="flex flex-wrap gap-3">
         {attachments.map((a, index) => {
           const filename = fileNameOf(a.file_url);
+          const label = attachmentLabelOf(a);
           const isImage = a.file_type === "image";
           const Icon = a.file_type === "video" ? Film : a.file_type === "pdf" ? FileText : File;
           return (
@@ -269,6 +289,11 @@ export function AttachmentsCard({ attachments }: { attachments: AttachmentLike[]
                     />
                   )}
                 </span>
+                {label && (
+                  <span className={cn("max-w-[100px] rounded-full border px-1.5 py-0.5 text-center text-[0.65rem] leading-tight font-bold", TONE_CLASSES[ATTACHMENT_TONE[label]])}>
+                    {label}
+                  </span>
+                )}
                 <span className="max-w-[100px] text-center text-[0.7rem] leading-tight break-all text-muted-foreground">
                   {filename.length > 20 ? filename.slice(0, 17) + "..." : filename}
                 </span>
@@ -347,27 +372,31 @@ export function StatusHistoryCard({
 }
 
 const PROOF_META: Record<ProofKind, { label: string; Icon: LucideIcon; tone: StatusTone }> = {
-  "work-proof": { label: "Work Completion", Icon: CheckCircle2, tone: "green" },
-  "courier-proof": { label: "Courier Handover", Icon: Truck, tone: "violet" },
-  "pickup-proof": { label: "Pickup Handover", Icon: Handshake, tone: "blue" },
-  "delivery-proof": { label: "Delivery Confirmed", Icon: MailCheck, tone: "green" },
-  "cancel-proof": { label: "Cancellation", Icon: XCircle, tone: "red" },
+  "work-proof": { label: "Pekerjaan Selesai", Icon: CheckCircle2, tone: "green" },
+  "courier-proof": { label: "Serah ke Kurir", Icon: Truck, tone: "violet" },
+  "pickup-proof": { label: "Serah Terima Customer", Icon: Handshake, tone: "blue" },
+  "delivery-proof": { label: "Diterima Customer", Icon: MailCheck, tone: "green" },
+  "cancel-proof": { label: "Pembatalan", Icon: XCircle, tone: "red" },
 };
 
+/** A proof file's label; on a build ticket the done proof is the finished build. */
+function proofMeta(url: string, buildTicket: boolean) {
+  const kind = proofKindOf(url) ?? "work-proof";
+  const meta = PROOF_META[kind];
+  return kind === "work-proof" && buildTicket ? { ...meta, label: "Rakitan Selesai" } : meta;
+}
+
 /** Files uploaded as proof with a status change, labelled by what they prove. */
-export function ProofAttachmentsCard({ attachments }: { attachments: AttachmentLike[] }) {
+export function ProofAttachmentsCard({ attachments, buildTicket = false }: { attachments: AttachmentLike[]; buildTicket?: boolean }) {
   if (attachments.length === 0) return null;
   return (
-    <DetailCard title="Proof Attachments">
+    <DetailCard title="Bukti Pekerjaan">
       <MediaGallery
-        items={mediaItems(
-          attachments,
-          (a) => `${PROOF_META[proofKindOf(a.file_url) ?? "work-proof"].label} — ${fileNameOf(a.file_url)}`,
-        )}
+        items={mediaItems(attachments, (a) => `${proofMeta(a.file_url, buildTicket).label} — ${fileNameOf(a.file_url)}`)}
       >
       <ul className="flex flex-col gap-3">
         {attachments.map((a, index) => {
-          const meta = PROOF_META[proofKindOf(a.file_url) ?? "work-proof"];
+          const meta = proofMeta(a.file_url, buildTicket);
           const filename = fileNameOf(a.file_url);
           const FileIcon = a.file_type === "video" ? Film : FileText;
           return (

@@ -1,5 +1,6 @@
 "use client";
 
+import { BUILD_PHOTO_GUIDE, FIRST_BUILD_BEFORE_START } from "@/lib/pc-build-quote/build-ticket";
 import { useState, useTransition } from "react";
 import { updateTicketStatusAction } from "@/app/actions/technician";
 import { handoverToRmaAction } from "@/app/actions/rma";
@@ -131,6 +132,8 @@ export default function StatusUpdater({
   attachments = [],
   intakeOwnership = null,
   intakeComplaint = null,
+  buildTicket = false,
+  hasFirstBuild = false,
 }: {
   ticketId: string;
   currentStatus: Status;
@@ -144,6 +147,10 @@ export default function StatusUpdater({
   intakeOwnership?: { unit_ownership: "customer" | "store_stock"; stock_origin: string | null } | null;
   /** The complaint typed at intake, as plain text: the handover starts from it. */
   intakeComplaint?: string | null;
+  /** A Rakit PC ticket or an Upgrade on a Rakitan PC (lib/pc-build-quote/build-ticket). */
+  buildTicket?: boolean;
+  /** Its First Build photo is in; work cannot start before it. */
+  hasFirstBuild?: boolean;
 }) {
   const [isPending, startTransition] = useTransition();
   const [activeDialog, setActiveDialog] = useState<
@@ -498,7 +505,20 @@ export default function StatusUpdater({
       {currentStatus === "waiting" || currentStatus === "on_progress" ? (
         <ActionBar>
           {currentStatus === "waiting" && (
-            <Button size="lg" onClick={() => handleAction("on_progress", "START")} disabled={isPending}>
+            <Button
+              size="lg"
+              onClick={() => {
+                // The server refuses it too; this says why before a round trip
+                // and brings the photo box into view.
+                if (buildTicket && !hasFirstBuild) {
+                  toast.error(FIRST_BUILD_BEFORE_START);
+                  document.getElementById("foto-rakitan")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                  return;
+                }
+                handleAction("on_progress", "START");
+              }}
+              disabled={isPending}
+            >
               {isPending ? <Spinner /> : <Play aria-hidden="true" />} Start Work
             </Button>
           )}
@@ -580,10 +600,14 @@ export default function StatusUpdater({
           step={1}
           total={pickupMethod === "courier" ? 3 : 2}
           icon={<CheckCircle aria-hidden="true" className="size-4" />}
-          title="Upload Proof of Finished Work"
-          description="Attach photos or videos showing the completed repair/service. This stops your working timer."
+          title={buildTicket ? BUILD_PHOTO_GUIDE.done.title : "Upload Proof of Finished Work"}
+          description={
+            buildTicket
+              ? `${BUILD_PHOTO_GUIDE.done.text} Timer kerja berhenti.`
+              : "Attach photos or videos showing the completed repair/service. This stops your working timer."
+          }
         />
-        <FieldBlock label="Work Completion Proof" required>
+        <FieldBlock label={buildTicket ? "Foto rakitan yang sudah jadi" : "Work Completion Proof"} required>
           <FileUpload onChange={setFiles} />
         </FieldBlock>
         <DialogActions>

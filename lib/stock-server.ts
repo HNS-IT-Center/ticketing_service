@@ -190,7 +190,9 @@ export async function loadOutgoingParts(f: OutgoingFilter): Promise<OutgoingRow[
           select: { id: true, item_name: true, sku: true, quantity: true, upgrade: { select: { name: true } }, ticket: { select: TICKET } },
         })
       : [],
-    want("pc_build")
+    // An Upgrade on a Rakitan PC records the goods ticked against its
+    // quotation here too (2026-12-17); they are listed as the upgrade's.
+    want("pc_build") || want("upgrade")
       ? db.ticketPcBuildComponent.findMany({
           where: {
             ticket: { ...ticketWhere, created_at: inPeriod },
@@ -277,10 +279,10 @@ export async function loadOutgoingParts(f: OutgoingFilter): Promise<OutgoingRow[
       quantity: u.quantity,
       photos: [],
     })),
-    ...build.map((c) => ({
+    ...build.filter((c) => want(c.ticket.ticket_type === "upgrade" ? "upgrade" : "pc_build")).map((c) => ({
       ...base(c.ticket),
       key: `b_${c.id}`,
-      kind: "pc_build" as const,
+      kind: c.ticket.ticket_type === "upgrade" ? ("upgrade" as const) : ("pc_build" as const),
       at: c.ticket.created_at,
       category: c.quote_label || c.catalog_category || "Komponen",
       name: c.component_name,

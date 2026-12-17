@@ -93,7 +93,7 @@ describe("pc-build photos for the e-commerce cashier", () => {
     expect(body.ticket).toMatchObject({ status: "done", stage: "finished", stageLabel: "Selesai, belum diserahkan" });
     expect(body.ticket.finishedAt).toEqual(expect.any(String));
     expect(body.photos.map((p: { group: string }) => p.group)).toEqual(["work_proof", "components", "components"]);
-    expect(body.photos[0].fileName).toBe(`${body.ticket.code} - bukti selesai.jpg`);
+    expect(body.photos[0].fileName).toBe(`${body.ticket.code} - rakitan jadi.jpg`);
     expect(body.photos[2].fileName).toBe(`${body.ticket.code} - komponen masuk 2.png`);
   });
 

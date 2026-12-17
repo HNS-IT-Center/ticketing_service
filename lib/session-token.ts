@@ -15,6 +15,8 @@ export type SessionPayload = {
   name: string;
   /** SsoSession.id when the session came through HNS SSO; absent for a password login. */
   sso?: string;
+  /** Seconds since the epoch, set by `encrypt` (JWT `iat`). */
+  iat?: number;
 };
 
 export const SESSION_COOKIE = "session";
@@ -44,6 +46,15 @@ export async function decrypt(
   } catch {
     return null;
   }
+}
+
+/**
+ * Whether a cookie signed at `iat` (seconds) is not older than `cutoff`.
+ * `iat` has whole seconds, so the cutoff is compared at that precision: a
+ * login in the same second as the sign-out still holds.
+ */
+export function signedAfter(iat: number | undefined, cutoff: Date): boolean {
+  return typeof iat === "number" && iat >= Math.floor(cutoff.getTime() / 1000);
 }
 
 /** Without "remember me", and for HNS SSO: about one shift. */

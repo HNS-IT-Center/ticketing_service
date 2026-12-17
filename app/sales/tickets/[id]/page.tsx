@@ -1,4 +1,5 @@
 import LinkQuoteButton from "@/components/pc-build/LinkQuoteButton";
+import { deviceTypeText, isBuildTicket } from "@/lib/pc-build-quote/build-ticket";
 import EditTicketButton from "@/components/tickets/EditTicketButton";
 import { requestNow } from "@/lib/clock";
 import { loadTicketEdit } from "@/lib/ticket-edit-server";
@@ -158,7 +159,7 @@ export default async function SalesTicketDetailPage({
             <Badge variant={ticket.status} technicianId={ticket.technician_id} isPaused={isPaused} />
           </div>
           <p style={{ color: "var(--text-muted)", marginTop: "0.25rem", textTransform: "capitalize" }}>
-            {ticket.ticket_type.replace("_", " ")} • {ticket.device_type.replace(/_/g, " ")}
+            {ticket.ticket_type.replace("_", " ")} • {deviceTypeText(ticket.device_type, ticket.device_type_other)}
           </p>
           {ticket.device_name && (
             <p style={{ fontSize: "0.8125rem", color: "var(--text-primary)", marginTop: "0.15rem", fontWeight: 500 }}>
@@ -200,6 +201,8 @@ export default async function SalesTicketDetailPage({
               pickupMethod={(ticket.pickup_method as "self_pickup" | "courier" | null) ?? "self_pickup"}
               isSalesMode={true}
               ticketType={ticket.ticket_type}
+              buildTicket={isBuildTicket(ticket.ticket_type, ticket.device_type)}
+              hasFirstBuild={Boolean(ticket.pc_build_detail?.first_build_url)}
               intakeOwnership={
                 ticket.warranty_detail?.unit_ownership
                   ? {
@@ -296,7 +299,7 @@ export default async function SalesTicketDetailPage({
           {/* PC Build Handover Verification */}
           {ticket.rma_case && <RmaStatusCard rmaCase={ticket.rma_case} now={rmaNow} claimOpenedAt={ticket.created_at} />}
 
-          {ticket.ticket_type === "pc_build" && (
+          {isBuildTicket(ticket.ticket_type, ticket.device_type) && (
             <PcBuildHandover
               ticketId={ticket.id}
               firstBuildUrl={ticket.pc_build_detail?.first_build_url ?? null}
@@ -310,7 +313,7 @@ export default async function SalesTicketDetailPage({
 
           {/* Regular Attachments — the shared card, so photos, videos and PDFs
               open in the pop-up gallery instead of a new tab. */}
-          <AttachmentsCard attachments={regularAttachments} />
+          <AttachmentsCard attachments={regularAttachments} buildTicket={isBuildTicket(ticket.ticket_type, ticket.device_type)} />
 
           {/* Chat */}
           <TicketChat
@@ -373,7 +376,7 @@ export default async function SalesTicketDetailPage({
           )}
 
           {/* Proof Attachments — shown below working time */}
-          <ProofAttachmentsCard attachments={proofAttachments} />
+          <ProofAttachmentsCard attachments={proofAttachments} buildTicket={isBuildTicket(ticket.ticket_type, ticket.device_type)} />
         </div>
       </div>
 

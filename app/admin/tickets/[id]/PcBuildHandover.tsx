@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { isHandledActionError } from "@/lib/navigation-signal";
 import { useRouter } from "next/navigation";
-import { UploadCloud, CheckCircle2, Lock, Camera, Eye, Loader2 } from "lucide-react";
+import { UploadCloud, CheckCircle2, Lock, Camera, Eye, Loader2, AlertTriangle, PackageCheck } from "lucide-react";
 import { uploadRevisionBuildAction, uploadFirstBuildAction } from "@/app/actions/sales";
 import toast from "react-hot-toast";
 import { compressFile, normalizeFileType } from "@/lib/compress";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { isAdminRole } from "@/lib/admin-roles";
+import { BUILD_PHOTO_GUIDE } from "@/lib/pc-build-quote/build-ticket";
 
 interface PcBuildHandoverProps {
   ticketId: string;
@@ -31,6 +32,7 @@ export default function PcBuildHandover({
   ticketId,
   firstBuildUrl,
   revisionBuildUrl,
+  status,
   userRole,
   isAssignedSales,
   isAssignedTechnician,
@@ -115,7 +117,7 @@ export default function PcBuildHandover({
         if (res.error) {
           toast.error(res.error);
         } else {
-          toast.success("Revision build uploaded successfully!");
+          toast.success("Foto revisi rakitan tersimpan.");
           setFile(null);
           setPreviewUrl(null);
           setFileType(null);
@@ -127,9 +129,9 @@ export default function PcBuildHandover({
         console.error("Action error:", err);
         const message = err instanceof Error ? err.message : "";
         if (message.includes("Unexpected end of form") || message.includes("Body exceeded")) {
-          toast.error("Upload failed: File size is too large. Please limit to 10MB.");
+          toast.error("Upload gagal: file terlalu besar. Maksimal 10 MB.");
         } else {
-          toast.error("An unexpected error occurred. Please try again.");
+          toast.error("Terjadi kesalahan. Coba lagi.");
         }
       }
     });
@@ -169,7 +171,7 @@ export default function PcBuildHandover({
         if (res.error) {
           toast.error(res.error);
         } else {
-          toast.success("First build layout uploaded!");
+          toast.success("Foto sebelum dirakit tersimpan.");
           setFbFile(null);
           setFbPreviewUrl(null);
           setFbFileType(null);
@@ -181,9 +183,9 @@ export default function PcBuildHandover({
         console.error("Action error:", err);
         const message = err instanceof Error ? err.message : "";
         if (message.includes("Unexpected end of form") || message.includes("Body exceeded")) {
-          toast.error("Upload failed: File size is too large. Please limit to 10MB.");
+          toast.error("Upload gagal: file terlalu besar. Maksimal 10 MB.");
         } else {
-          toast.error("An unexpected error occurred. Please try again.");
+          toast.error("Terjadi kesalahan. Coba lagi.");
         }
       }
     });
@@ -209,15 +211,15 @@ export default function PcBuildHandover({
             onClick={onReplace}
             className="flex min-h-11 items-center rounded-full bg-white/90 px-3 text-xs font-semibold text-[#111] backdrop-blur-sm md:min-h-8"
           >
-            Replace
+            Ganti
           </button>
         )}
         <a
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          title="View Full Size"
-          aria-label={`View ${title} full size`}
+          title="Lihat ukuran penuh"
+          aria-label={`Lihat ${title} ukuran penuh`}
           className="flex size-11 items-center justify-center rounded-full bg-black/60 text-white backdrop-blur-sm md:size-8"
         >
           <Eye aria-hidden="true" className="size-3.5" />
@@ -249,11 +251,11 @@ export default function PcBuildHandover({
       )}
       <div className="grid h-[50px] grid-cols-2 border-t border-border bg-card">
         <Button type="button" variant="ghost" onClick={onCancel} disabled={pending} className="h-full rounded-none border-r border-border">
-          Cancel
+          Batal
         </Button>
         <Button type="button" onClick={onConfirm} disabled={pending} className="h-full rounded-none">
           {pending && <Loader2 aria-hidden="true" className="animate-spin" />}
-          {pending ? "Uploading..." : "Confirm Upload"}
+          {pending ? "Mengupload..." : "Simpan foto"}
         </Button>
       </div>
     </div>
@@ -289,7 +291,7 @@ export default function PcBuildHandover({
       />
       <Icon aria-hidden="true" className="size-8 text-primary" />
       <span className="text-sm font-semibold text-foreground">{label}</span>
-      <span className="text-xs pointer-coarse:hidden">Drag &amp; drop or click to browse</span>
+      <span className="text-xs pointer-coarse:hidden">Seret ke sini atau klik untuk memilih file</span>
       <span className="hidden text-xs pointer-coarse:inline">Atau ketuk untuk pilih dari galeri / file</span>
     </div>
     </div>
@@ -303,33 +305,45 @@ export default function PcBuildHandover({
     </div>
   );
 
-  const columnTitle = "flex items-center gap-1.5 text-sm font-semibold text-muted-foreground";
+  const columnTitle = "flex items-center gap-1.5 text-sm font-semibold text-foreground";
+  const columnHelp = "text-xs leading-relaxed text-muted-foreground";
+  // Work cannot start before it (lib/pc-build-quote/build-ticket).
+  const firstBuildMissingAtStart = !firstBuildUrl && status === "waiting";
 
   return (
-    <Card className="border-[1.5px] border-border bg-[linear-gradient(135deg,var(--card)_0%,#f9fafb_100%)] ring-0">
+    <Card id="foto-rakitan" className="scroll-mt-20 border-[1.5px] border-border bg-[linear-gradient(135deg,var(--card)_0%,#f9fafb_100%)] ring-0">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base font-semibold">
-          <span aria-hidden="true">🖥️</span> PC Build Handover &amp; Verification
+          <span aria-hidden="true">🖥️</span> Foto Rakitan
         </CardTitle>
         <CardDescription className="text-[0.8125rem]">
-          Track and verify physical hardware layouts before customer pickup.
+          Sebelum dirakit → selesai dirakit. Foto komponen saat tiket dibuat ada di Lampiran.
         </CardDescription>
       </CardHeader>
 
       <CardContent className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,280px),1fr))] gap-6">
-        {/* First Build Layout */}
+        {/* First Build: the components laid out before assembly */}
         <section className="flex flex-col gap-3">
-          <h4 className={columnTitle}>
-            <Camera aria-hidden="true" className="size-4" /> First Build (Technician)
-          </h4>
+          <div className="flex flex-col gap-1">
+            <h4 className={columnTitle}>
+              <Camera aria-hidden="true" className="size-4" /> {BUILD_PHOTO_GUIDE.firstBuild.title}
+            </h4>
+            <p className={columnHelp}>{BUILD_PHOTO_GUIDE.firstBuild.text}</p>
+          </div>
+          {firstBuildMissingAtStart && !readOnly && (
+            <p role="status" className="flex items-start gap-2 rounded-lg border border-tone-amber-border bg-tone-amber-bg px-3 py-2 text-xs font-medium text-tone-amber-fg">
+              <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+              Belum ada. Tiket ini belum bisa Start Work sebelum foto ini diupload.
+            </p>
+          )}
 
           {firstBuildUrl && !fbIsReplacing
-            ? uploadedView(firstBuildUrl, "First Build", badge("Uploaded", "bg-green-600/90"))
+            ? uploadedView(firstBuildUrl, "Foto sebelum dirakit", badge("Sudah diupload", "bg-green-600/90"))
             : fbPreviewUrl
               ? previewView(
                   fbPreviewUrl,
                   fbFileType,
-                  "First Build Preview",
+                  "Pratinjau foto sebelum dirakit",
                   () => { setFbFile(null); setFbPreviewUrl(null); setFbIsReplacing(false); },
                   handleFbUpload,
                   fbIsPending,
@@ -345,31 +359,34 @@ export default function PcBuildHandover({
                     },
                     (e) => { if (e.target.files?.[0]) handleFbFileSelect(e.target.files[0]); },
                     Camera,
-                    "Upload first build layout",
+                    "Upload foto sebelum dirakit",
                   )
                 : readOnly
-                  ? lockedView("Belum ada foto rakitan jadi", "Teknisi belum meng-upload foto rakitannya")
-                  : lockedView("Awaiting first build upload", "Technician or admin can upload the layout here")}
+                  ? lockedView("Belum ada foto sebelum dirakit", "Teknisi belum mengupload foto susunan komponen")
+                  : lockedView("Belum ada foto sebelum dirakit", "Teknisi atau admin yang mengupload foto ini")}
         </section>
 
-        {/* Revision Build Layout */}
+        {/* Revision: Sales' photo when the build changed after it was finished */}
         <section className="flex flex-col gap-3">
-          <h4 className={columnTitle}>
-            <UploadCloud aria-hidden="true" className="size-4" /> Revision Build
-          </h4>
+          <div className="flex flex-col gap-1">
+            <h4 className={columnTitle}>
+              <UploadCloud aria-hidden="true" className="size-4" /> Revisi Rakitan (Sales)
+            </h4>
+            <p className={columnHelp}>Diupload sales bila rakitan diubah setelah selesai. Boleh kosong.</p>
+          </div>
 
           {revisionBuildUrl && !isReplacing
             ? uploadedView(
                 revisionBuildUrl,
-                "Revision Build",
-                badge("Revised", "bg-indigo-600/90"),
+                "Revisi rakitan",
+                badge("Revisi", "bg-indigo-600/90"),
                 canUpload ? () => setIsReplacing(true) : undefined,
               )
             : previewUrl
               ? previewView(
                   previewUrl,
                   fileType,
-                  "Revision Preview",
+                  "Pratinjau revisi",
                   () => { setFile(null); setPreviewUrl(null); setIsReplacing(false); },
                   handleUpload,
                   isPending,
@@ -380,11 +397,20 @@ export default function PcBuildHandover({
                     { onDragEnter: handleDrag, onDragOver: handleDrag, onDragLeave: handleDrag, onDrop: handleDrop },
                     handleFileChange,
                     UploadCloud,
-                    "Upload revision layout",
+                    "Upload foto revisi",
                   )
                 : readOnly
                   ? lockedView("Belum ada revisi", "Belum ada foto revisi rakitan")
-                  : lockedView("Access Restricted", "Only Administrators, assigned Sales, or Technician can upload")}
+                  : lockedView("Tidak bisa upload", "Hanya admin, sales, atau teknisi tiket ini")}
+        </section>
+
+        {/* The finished build is not uploaded here: it goes with "Mark Done". */}
+        <section className="col-span-full flex items-start gap-2 rounded-lg border border-tone-green-border bg-tone-green-bg px-3 py-2.5 text-tone-green-fg">
+          <PackageCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+          <p className="text-xs leading-relaxed">
+            <span className="font-semibold">{BUILD_PHOTO_GUIDE.done.title}:</span> {BUILD_PHOTO_GUIDE.done.text} Lihat di kartu Bukti
+            Pekerjaan.
+          </p>
         </section>
       </CardContent>
     </Card>

@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { requireRole } from "@/lib/session";
 import { uploadToR2, getExt, getFileType } from "@/lib/r2";
 import { logActivity } from "@/lib/activity";
+import { isBuildTicket } from "@/lib/pc-build-quote/build-ticket";
 
 /** Sanitize a filename: strip extension, replace unsafe chars with dash */
 function sanitizeName(name: string): string {
@@ -14,8 +15,10 @@ function sanitizeName(name: string): string {
   return withoutExt.replace(/[^a-zA-Z0-9_-]/g, "-").toLowerCase().slice(0, 40);
 }
 
-// ─── Upload First Build Layout ─────────────────────────────────────────────
-// Called from PcBuildHandover when technician/admin uploads the initial build photo.
+// ─── Upload First Build ────────────────────────────────────────────────────
+// Called from PcBuildHandover. First Build is the components laid out BEFORE
+// assembly, required before work starts (lib/pc-build-quote/build-ticket) —
+// the finished build is the photo sent with "Mark Done".
 export async function uploadFirstBuildAction(formData: FormData) {
   const session = await requireRole("Sales", "Administrator", "Technician");
   const ticketId = formData.get("ticketId") as string;
@@ -27,13 +30,15 @@ export async function uploadFirstBuildAction(formData: FormData) {
   const ticket = await db.ticket.findUnique({
     where: { id: ticketId },
     select: {
-      id: true, ticket_code: true, ticket_type: true,
+      id: true, ticket_code: true, ticket_type: true, device_type: true,
       status: true, technician_id: true, sales_id: true,
       pc_build_detail: true,
     },
   });
   if (!ticket) return { error: "Ticket not found" };
-  if (ticket.ticket_type !== "pc_build") return { error: "This action is only for PC build tickets" };
+  if (!isBuildTicket(ticket.ticket_type, ticket.device_type)) {
+    return { error: "Foto First Build hanya untuk tiket Rakit PC dan Upgrade Rakitan PC." };
+  }
 
   if (session.role === "Sales" && ticket.sales_id !== session.userId)
     return { error: "Unauthorized. You are not assigned to this ticket" };
@@ -66,13 +71,13 @@ export async function uploadFirstBuildAction(formData: FormData) {
           ticket_id: ticketId,
           old_status: ticket.status,
           new_status: ticket.status,
-          reason: "Uploaded PC Build First Build Layout",
+          reason: "Upload foto sebelum dirakit (First Build)",
           changed_by: session.userId,
         },
       }),
     ]);
 
-    await logActivity(session, "ticket.build_upload", "Mengunggah foto rakitan pertama PC.", {
+    await logActivity(session, "ticket.build_upload", "Mengunggah foto sebelum dirakit (First Build).", {
       type: "ticket",
       id: ticketId,
       label: ticket.ticket_code,

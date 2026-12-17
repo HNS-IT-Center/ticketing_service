@@ -633,6 +633,7 @@ export default function QuickTicketForm({
                     checked={quoteChecked}
                     onCheckedChange={setQuoteChecked}
                     apiEnabled={quoteApiEnabled}
+                    labourByTechnician={isUpgrade}
                   />
                 </Group>
                 {isBuild && quote && (

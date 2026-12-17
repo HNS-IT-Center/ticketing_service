@@ -86,6 +86,7 @@ export function QuoteChecklist({
   onCheckedChange,
   error,
   apiEnabled = false,
+  labourByTechnician = false,
 }: {
   quote: UploadedQuote | null;
   onQuoteChange: (quote: UploadedQuote | null) => void;
@@ -95,6 +96,11 @@ export function QuoteChecklist({
   error?: string;
   /** Whether quotations can be loaded from the e-commerce site; off, only the PDF upload is offered. */
   apiEnabled?: boolean;
+  /**
+   * An Upgrade: the quotation's assembly price is for a whole build, so its
+   * labour is not taken; the technician prices "Jasa Rakit PC" (owner, 2026-12-17).
+   */
+  labourByTechnician?: boolean;
 }) {
   const uid = useId();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -474,7 +480,11 @@ export function QuoteChecklist({
 
       {services.length > 0 && (
         <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted/40 px-3 py-3">
-          <p className="text-xs font-semibold text-muted-foreground">Jasa — masuk Rincian Biaya sebagai jasa teknisi, tidak perlu dicentang</p>
+          <p className="text-xs font-semibold text-muted-foreground">
+            {labourByTechnician
+              ? "Jasa terdeteksi di quotation — di tiket Upgrade harganya tidak dipakai (Rp 0). Teknisi mengisi harga Jasa Rakit PC di Rincian Biaya sebelum Start Work."
+              : "Jasa — masuk Rincian Biaya sebagai jasa teknisi, tidak perlu dicentang"}
+          </p>
           <ul className="flex flex-col gap-1.5">
             {services.map((item, i) => (
               <li key={`svc-${i}-${item.name}`} className="flex items-center justify-between gap-3 text-sm">
@@ -485,9 +495,16 @@ export function QuoteChecklist({
                     {item.quantity > 1 ? ` ×${item.quantity}` : ""}
                   </span>
                 </span>
-                <span className="shrink-0 text-muted-foreground">
-                  {typeof item.unitPrice === "number" ? rupiah(item.unitPrice * item.quantity) : "harga dari Daftar Jasa"}
-                </span>
+                {labourByTechnician ? (
+                  <span className="shrink-0 text-muted-foreground">
+                    {typeof item.unitPrice === "number" && <s className="mr-1.5">{rupiah(item.unitPrice * item.quantity)}</s>}
+                    Rp 0 · diisi teknisi
+                  </span>
+                ) : (
+                  <span className="shrink-0 text-muted-foreground">
+                    {typeof item.unitPrice === "number" ? rupiah(item.unitPrice * item.quantity) : "harga dari Daftar Jasa"}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

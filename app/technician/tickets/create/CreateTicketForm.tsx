@@ -1261,6 +1261,7 @@ export default function CreateTicketForm({ storeLocations, technicians, sales, u
                           onCheckedChange={setQuoteChecked}
                           error={errors.quote}
                           apiEnabled={quoteApiEnabled}
+                          labourByTechnician
                         />
                       </FieldGroup>
                       )}

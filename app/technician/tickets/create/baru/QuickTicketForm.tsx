@@ -477,7 +477,7 @@ export default function QuickTicketForm({
             <dd className="font-medium [overflow-wrap:anywhere]">{deviceCatalog?.name ?? (deviceName || "—")}</dd>
           </>
         )}
-        <dt className="text-muted-foreground">{isBuild ? "Catatan" : "Keluhan"}</dt>
+        <dt className="text-muted-foreground">{isBuildForm ? "Catatan" : "Keluhan"}</dt>
         <dd className="line-clamp-2 font-medium">{notes.trim() || "—"}</dd>
         {isBuild && (
           <>
@@ -562,7 +562,7 @@ export default function QuickTicketForm({
                 )}
                 {isUpgradePc && (
                   <p className="text-sm text-muted-foreground">
-                    1 barang upgrade: cari barangnya di katalog. {MIN_UPGRADES_FOR_QUOTE} barang atau lebih: dibuat dari quotation e-commerce, seperti Rakit PC.
+                    1 barang: cari barangnya di katalog. {MIN_UPGRADES_FOR_QUOTE} barang atau lebih: muat quotation e-commerce (tetap tiket Upgrade).
                   </p>
                 )}
               </Group>
@@ -723,8 +723,9 @@ export default function QuickTicketForm({
             </Section>
           )}
 
-          <Section n={3} title={isBuild ? "Catatan rakitan" : "Keluhan customer"}>
-            {!isBuild && (
+          {/* A build or an Upgrade on a Rakitan PC has no complaint to record, only notes (owner, 2026-12-17). */}
+          <Section n={3} title={isBuild ? "Catatan rakitan" : isUpgradePc ? "Catatan upgrade" : "Keluhan customer"}>
+            {!isBuildForm && (
               <div role="group" aria-label="Keluhan cepat" className="flex flex-wrap gap-2">
                 {COMPLAINTS.map((c) => (
                   <Chip key={c} on={complaints.includes(c)} onClick={() => pickComplaint(c)}>{c}</Chip>
@@ -732,11 +733,11 @@ export default function QuickTicketForm({
               </div>
             )}
             <FormField
-              label={isBuild ? "Catatan" : "Cerita customer"}
+              label={isBuildForm ? "Catatan" : "Cerita customer"}
               htmlFor={`${uid}-notes`}
               required={ticketType === "service" || isClaim}
               hint={ticketType === "service" || isClaim ? undefined : "(opsional)"}
-              help={isBuild ? undefined : "Ketuk keluhan di atas untuk mengisi cepat, lalu tambahkan detailnya."}
+              help={isBuildForm ? undefined : "Ketuk keluhan di atas untuk mengisi cepat, lalu tambahkan detailnya."}
               error={showErr("notes")}
             >
               <Textarea id={`${uid}-notes`} rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} className="resize-y bg-card" />

@@ -1,6 +1,6 @@
 "use client";
 
-import { BUILD_PHOTO_GUIDE, FIRST_BUILD_BEFORE_START } from "@/lib/pc-build-quote/build-ticket";
+import { BUILD_PHOTO_GUIDE, ASSEMBLY_PRICE_BEFORE_START, FIRST_BUILD_BEFORE_START } from "@/lib/pc-build-quote/build-ticket";
 import { useState, useTransition } from "react";
 import { updateTicketStatusAction } from "@/app/actions/technician";
 import { handoverToRmaAction } from "@/app/actions/rma";
@@ -325,8 +325,13 @@ export default function StatusUpdater({
         files.forEach((f) => fd.append("files", f));
 
         const result = await updateTicketStatusAction(fd);
-        if (result?.error) toast.error(result.error);
-        else {
+        if (result?.error) {
+          toast.error(result.error);
+          // An Upgrade waits for its assembly price: bring the bill into view.
+          if (result.error === ASSEMBLY_PRICE_BEFORE_START) {
+            document.getElementById("rincian-biaya")?.scrollIntoView({ behavior: "smooth", block: "start" });
+          }
+        } else {
           toast.success("Status updated!");
           closeDialog();
         }

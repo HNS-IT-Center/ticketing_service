@@ -394,4 +394,17 @@ describe("a build does not start before its First Build photo (2026-12-17)", () 
     const id = await makeBuild("upgrade", "Laptop_Office", null);
     expect(await start(id)).not.toHaveProperty("error");
   });
+
+  it("does not start an Upgrade Rakitan PC before its Jasa Rakit PC has a price", async () => {
+    const id = await makeBuild("upgrade", "PC_Office", "https://r2.test/tickets/x/first-build_X_a.jpg");
+    const line = await db.ticketCharge.create({
+      data: { ticket_id: id, kind: "service_fee", description: "Jasa Rakit PC", quantity: 1, unit_price: null, created_by_id: technicianId },
+      select: { id: true },
+    });
+    expect(await start(id)).toEqual({ error: expect.stringContaining("Isi dulu harga Jasa Rakit PC") });
+    expect(await db.ticket.findUnique({ where: { id }, select: { status: true } })).toEqual({ status: "waiting" });
+    await db.ticketCharge.update({ where: { id: line.id }, data: { unit_price: 75_000 } });
+    expect(await start(id)).not.toHaveProperty("error");
+    await db.ticketCharge.deleteMany({ where: { ticket_id: id } });
+  });
 });

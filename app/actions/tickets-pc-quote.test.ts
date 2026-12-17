@@ -476,8 +476,11 @@ describe("createTicketAction — Upgrade on a Rakitan PC (2026-12-17)", () => {
     await freeQuote();
     expect(await createTicketAction(upgradeForm())).toMatchObject({ success: true });
     const t = await lastTicket();
-    // The quotation has an assembly line; on an Upgrade staff add labour themselves.
-    expect(await db.ticketCharge.count({ where: { ticket_id: t!.id } })).toBe(0);
+    // The quotation prices a whole build's assembly; an Upgrade gets one
+    // "Jasa Rakit PC" line without a price, for the technician to set.
+    expect(await db.ticketCharge.findMany({ where: { ticket_id: t!.id }, select: { description: true, unit_price: true } })).toEqual([
+      { description: "Jasa Rakit PC", unit_price: null },
+    ]);
     expect(t?.pc_build_detail).toMatchObject({ quote_code: "HNSPC-20261104-0027", quote_url: QUOTE_URL, first_build_url: null });
     expect(t?.pc_components.map((c) => c.quote_label)).toEqual(["PROCESSOR", "MOTHERBOARD", "RAM", "CASING", "SSD / NVME", "MONITOR"]);
     expect(t?.attachments.filter((a) => a.kind === "build_photo")).toHaveLength(3);

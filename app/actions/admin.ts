@@ -4,7 +4,7 @@ import { revalidatePath, revalidateTag } from "next/cache";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { FIRST_BUILD_BEFORE_START, isBuildTicket } from "@/lib/pc-build-quote/build-ticket";
+import { buildStartBlocker } from "@/lib/pc-build-quote/start-check";
 import { requireRole, requireSession } from "@/lib/session";
 import { sendTicketStatusEmail } from "@/lib/email";
 import { publicTicketPath } from "@/lib/routes";
@@ -403,16 +403,17 @@ export async function adminUpdateTicketStatusAction(
   }
 
   // A Rakit PC ticket, or an Upgrade on a Rakitan PC, does not start before
-  // its First Build photo — the components laid out before assembly — is in
-  // (owner, 2026-12-17). Only the move out of `waiting`: a ticket already at
-  // work is not stopped by it.
-  if (
-    newStatus === "on_progress" &&
-    ticket.status === "waiting" &&
-    isBuildTicket(ticket.ticket_type, ticket.device_type) &&
-    !ticket.pc_build_detail?.first_build_url
-  ) {
-    return { error: FIRST_BUILD_BEFORE_START };
+  // its First Build photo is in and, on an Upgrade, its assembly fee is set
+  // (lib/pc-build-quote/start-check, owner 2026-12-17). Only the move out of
+  // `waiting`: a ticket already at work is not stopped by it.
+  if (newStatus === "on_progress" && ticket.status === "waiting") {
+    const blocker = await buildStartBlocker({
+      id: ticket.id,
+      ticket_type: ticket.ticket_type,
+      device_type: ticket.device_type,
+      first_build_url: ticket.pc_build_detail?.first_build_url,
+    });
+    if (blocker) return { error: blocker };
   }
 
   await db.$transaction([

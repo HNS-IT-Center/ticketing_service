@@ -79,6 +79,10 @@ export const BUILD_PHOTOS_TOO_FEW = buildPhotosTooFew(MIN_BUILD_PHOTOS);
 export const FIRST_BUILD_BEFORE_START =
   "Upload dulu Foto Sebelum Dirakit (First Build): semua komponen disusun sebelum dirakit. Setelah itu baru bisa mulai kerja.";
 
+/** An Upgrade on a Rakitan PC: its assembly fee is set by the technician before work starts. */
+export const ASSEMBLY_PRICE_BEFORE_START =
+  "Isi dulu harga Jasa Rakit PC di Rincian Biaya. Harga jasa rakit upgrade ditentukan teknisi, bukan dari quotation. Setelah itu baru bisa mulai kerja.";
+
 /** The longest typed device kind for an Upgrade under "Lainnya", e.g. "PC AIO". */
 export const MAX_DEVICE_TYPE_OTHER = 60;
 

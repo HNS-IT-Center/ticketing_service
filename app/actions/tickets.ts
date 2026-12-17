@@ -616,9 +616,12 @@ export async function createTicketAction(formData: FormData) {
     }
     case "upgrade": {
       // An Upgrade on a Rakitan PC records its quotation and the goods ticked
-      // against it like a build. Its labour is not taken from the quotation:
-      // staff add it themselves on Rincian Biaya (owner, 2026-12-17).
+      // against it like a build. Its labour is not taken from the quotation —
+      // the e-commerce prices a whole build's assembly — but every one gets a
+      // "Jasa Rakit PC" line without a price, which the technician fills in
+      // before work can start (lib/pc-build-quote/start-check, owner 2026-12-17).
       if (quote) followUps.push(writeQuoteBuild(ticket.id, quote, [], session, null));
+      if (buildTicket) followUps.push(writeLabour(ticket.id, [], session.userId));
       if (upgradeRows.length > 0) {
         followUps.push(
           db.ticketUpgradeDetail.createMany({

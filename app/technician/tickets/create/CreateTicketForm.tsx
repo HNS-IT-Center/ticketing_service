@@ -13,7 +13,7 @@ import { appendQuoteFields, quoteBuildIndexes, quoteFullyChecked } from "@/compo
 import type { UploadedQuote } from "@/lib/pc-build-quote/parse";
 import { normalizeName } from "@/lib/pc-build-quote/sales";
 import { PC_BUILD_NEEDS_QUOTE } from "@/lib/pc-build-quote/required";
-import { BUILD_PHOTO_GUIDE, BUILD_PHOTOS_TOO_FEW, MIN_BUILD_PHOTOS, MIN_UPGRADES_FOR_QUOTE, UPGRADE_PC_NEEDS_QUOTE } from "@/lib/pc-build-quote/build-ticket";
+import { BUILD_PHOTO_GUIDE, MIN_BUILD_PHOTOS, MIN_SINGLE_UPGRADE_PHOTOS, MIN_UPGRADES_FOR_QUOTE, UPGRADE_PC_NEEDS_QUOTE, buildPhotosTooFew } from "@/lib/pc-build-quote/build-ticket";
 import UnitField, { type PickedUnit } from "@/components/catalog/UnitField";
 import CatalogItemList from "@/components/catalog/CatalogItemList";
 import { MAX_PC_COMPONENTS, restorePickedItems, toPosted, type PickedItem } from "@/lib/catalog/picked-items";
@@ -329,6 +329,9 @@ export default function CreateTicketForm({ storeLocations, technicians, sales, u
   const isUpgradePc = ticketType === "upgrade" && gridDevice === "Computer";
   const upgradeQuote = isUpgradePc && selectedUpgrades.length >= MIN_UPGRADES_FOR_QUOTE;
   const usesQuote = ticketType === "pc_build" || upgradeQuote;
+  // Three photos, or one for a one-item Upgrade (owner, 2026-12-17).
+  const minPhotos = isUpgradePc && !upgradeQuote ? MIN_SINGLE_UPGRADE_PHOTOS : MIN_BUILD_PHOTOS;
+  const photoGuide = minPhotos === MIN_SINGLE_UPGRADE_PHOTOS ? BUILD_PHOTO_GUIDE.intakeSingleUpgrade : BUILD_PHOTO_GUIDE.intake;
 
   const getAvailableCases = () => {
     if (isStoreStock) return gridDevice && gridDevice !== "Build PC" ? ["warranty_claim"] : [];
@@ -382,7 +385,7 @@ export default function CreateTicketForm({ storeLocations, technicians, sales, u
       }
       if ((ticketType === "pc_build" || isUpgradePc) && (!usesQuote || quote)) {
         if (isUploadingBuildPhotos) errs.buildPhotos = "Tunggu sampai foto selesai terunggah.";
-        else if (buildPhotoUrls.length < MIN_BUILD_PHOTOS) errs.buildPhotos = BUILD_PHOTOS_TOO_FEW;
+        else if (buildPhotoUrls.length < minPhotos) errs.buildPhotos = buildPhotosTooFew(minPhotos);
       }
     }
     if (step === 4) {
@@ -1263,10 +1266,10 @@ export default function CreateTicketForm({ storeLocations, technicians, sales, u
                       )}
                       {(!upgradeQuote || quote) && (
                         <FieldGroup
-                          label={BUILD_PHOTO_GUIDE.intake.title}
+                          label={photoGuide.title}
                           required
-                          hint={`(minimal ${MIN_BUILD_PHOTOS}, maks ${MAX_BUILD_PHOTOS})`}
-                          help={BUILD_PHOTO_GUIDE.intake.text}
+                          hint={`(minimal ${minPhotos}, maks ${MAX_BUILD_PHOTOS})`}
+                          help={photoGuide.text}
                           error={errors.buildPhotos}
                         >
                           <FileUpload

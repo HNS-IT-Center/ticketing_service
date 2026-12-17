@@ -33,10 +33,10 @@ import { resolvePostedItems, type ResolvedItem } from "@/lib/catalog/resolve-pic
 import { getTicketPoints } from "@/lib/points";
 import { PC_BUILD_NEEDS_QUOTE } from "@/lib/pc-build-quote/required";
 import {
-  BUILD_PHOTOS_TOO_FEW,
+  buildPhotosTooFew,
   MAX_DEVICE_TYPE_OTHER,
-  MIN_BUILD_PHOTOS,
   UPGRADE_PC_NEEDS_QUOTE,
+  minBuildPhotos,
   isBuildTicket,
   needsQuotation,
 } from "@/lib/pc-build-quote/build-ticket";
@@ -392,10 +392,11 @@ export async function createTicketAction(formData: FormData) {
     return { error: UPGRADE_PC_NEEDS_QUOTE };
   }
   // Every build ticket, quotation or not, comes in photographed: the build and
-  // each component or item brought in.
+  // each component or item brought in — or, for a one-item Upgrade, the item.
   if (buildTicket) {
     buildPhotoUrls = (formData.getAll("build_photo_urls") as string[]).filter(Boolean);
-    if (buildPhotoUrls.length < MIN_BUILD_PHOTOS) return { error: BUILD_PHOTOS_TOO_FEW };
+    const minPhotos = minBuildPhotos(ticket_type, device_type, upgradeRows.length);
+    if (buildPhotoUrls.length < minPhotos) return { error: buildPhotosTooFew(minPhotos) };
     if (buildPhotoUrls.length > MAX_BUILD_PHOTOS) return { error: `Maksimal ${MAX_BUILD_PHOTOS} foto komponen rakitan.` };
     if (buildPhotoUrls.some((u) => !IMAGE_URL.test(u))) return { error: "Foto komponen rakitan harus berupa gambar." };
   }
@@ -615,15 +616,9 @@ export async function createTicketAction(formData: FormData) {
     }
     case "upgrade": {
       // An Upgrade on a Rakitan PC records its quotation and the goods ticked
-      // against it like a build; its quotation's service lines, when it has
-      // any, go on the bill (there is no assembly to add by default).
-      if (quote) {
-        const serviceLines = quoteServiceLines(quote);
-        followUps.push(
-          writeQuoteBuild(ticket.id, quote, [], session, null),
-          serviceLines.length > 0 ? writeLabour(ticket.id, serviceLines, session.userId) : Promise.resolve(),
-        );
-      }
+      // against it like a build. Its labour is not taken from the quotation:
+      // staff add it themselves on Rincian Biaya (owner, 2026-12-17).
+      if (quote) followUps.push(writeQuoteBuild(ticket.id, quote, [], session, null));
       if (upgradeRows.length > 0) {
         followUps.push(
           db.ticketUpgradeDetail.createMany({

@@ -476,6 +476,8 @@ describe("createTicketAction — Upgrade on a Rakitan PC (2026-12-17)", () => {
     await freeQuote();
     expect(await createTicketAction(upgradeForm())).toMatchObject({ success: true });
     const t = await lastTicket();
+    // The quotation has an assembly line; on an Upgrade staff add labour themselves.
+    expect(await db.ticketCharge.count({ where: { ticket_id: t!.id } })).toBe(0);
     expect(t?.pc_build_detail).toMatchObject({ quote_code: "HNSPC-20261104-0027", quote_url: QUOTE_URL, first_build_url: null });
     expect(t?.pc_components.map((c) => c.quote_label)).toEqual(["PROCESSOR", "MOTHERBOARD", "RAM", "CASING", "SSD / NVME", "MONITOR"]);
     expect(t?.attachments.filter((a) => a.kind === "build_photo")).toHaveLength(3);
@@ -485,12 +487,12 @@ describe("createTicketAction — Upgrade on a Rakitan PC (2026-12-17)", () => {
     });
   });
 
-  it("opens a one-item Upgrade without a quotation, still photographed", async () => {
+  it("opens a one-item Upgrade without a quotation, with one photo of the item", async () => {
     const one = { ...noQuote, upgrade_selections_json: picks(1) };
-    expect(await createTicketAction(upgradeForm({ ...one, build_photo_urls: ["https://r2.test/temp/u/a.jpg"] }))).toEqual({
-      error: expect.stringContaining("minimal 3 foto"),
+    expect(await createTicketAction(upgradeForm({ ...one, build_photo_urls: null }))).toEqual({
+      error: "Lampirkan minimal 1 foto barang upgrade yang dibawa.",
     });
-    expect(await createTicketAction(upgradeForm(one))).toMatchObject({ success: true });
+    expect(await createTicketAction(upgradeForm({ ...one, build_photo_urls: ["https://r2.test/temp/u/a.jpg"] }))).toMatchObject({ success: true });
     const t = await db.ticket.findFirst({
       where: { store_location_id: storeId },
       orderBy: { created_at: "desc" },
@@ -498,7 +500,7 @@ describe("createTicketAction — Upgrade on a Rakitan PC (2026-12-17)", () => {
     });
     expect(t?.pc_build_detail).toBeNull();
     expect(t?.upgrade_details).toEqual([{ upgrade_id: upgradeIds[0] }]);
-    expect(t?.attachments.filter((a) => a.kind === "build_photo")).toHaveLength(3);
+    expect(t?.attachments.filter((a) => a.kind === "build_photo")).toHaveLength(1);
   });
 
   it("does not take a quotation on a laptop upgrade, and asks what an 'other' device is", async () => {

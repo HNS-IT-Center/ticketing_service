@@ -54,8 +54,27 @@ export const MIN_BUILD_PHOTOS = 3;
 export const UPGRADE_PC_NEEDS_QUOTE =
   `Upgrade Rakitan PC dengan ${MIN_UPGRADES_FOR_QUOTE} barang atau lebih wajib dibuat dari quotation. Masukkan kode quotation atau unggah PDF-nya, lalu centang setiap barang yang dibawa.`;
 
-export const BUILD_PHOTOS_TOO_FEW =
-  `Lampirkan minimal ${MIN_BUILD_PHOTOS} foto: rakitannya dan setiap komponen atau barang yang dibawa.`;
+/** A one-item Upgrade on a Rakitan PC: one photo of the item is enough (owner, 2026-12-17). */
+export const MIN_SINGLE_UPGRADE_PHOTOS = 1;
+
+/** How many intake photos a build ticket needs: three, or one for a one-item Upgrade. */
+export function minBuildPhotos(
+  ticketType: string | null | undefined,
+  deviceType: string | null | undefined,
+  upgradeCount: number,
+): number {
+  return ticketType === "upgrade" && !needsQuotation(ticketType, deviceType, upgradeCount)
+    ? MIN_SINGLE_UPGRADE_PHOTOS
+    : MIN_BUILD_PHOTOS;
+}
+
+export function buildPhotosTooFew(min: number): string {
+  return min <= MIN_SINGLE_UPGRADE_PHOTOS
+    ? "Lampirkan minimal 1 foto barang upgrade yang dibawa."
+    : `Lampirkan minimal ${min} foto: rakitannya dan setiap komponen atau barang yang dibawa.`;
+}
+
+export const BUILD_PHOTOS_TOO_FEW = buildPhotosTooFew(MIN_BUILD_PHOTOS);
 
 export const FIRST_BUILD_BEFORE_START =
   "Upload dulu Foto Sebelum Dirakit (First Build): semua komponen disusun sebelum dirakit. Setelah itu baru bisa mulai kerja.";
@@ -71,6 +90,10 @@ export const BUILD_PHOTO_GUIDE = {
   intake: {
     title: "Lampiran: foto rakitan & komponen",
     text: `Minimal ${MIN_BUILD_PHOTOS} foto: rakitannya (sesuai quotation bila ada) dan foto setiap komponen atau barang yang dibawa/dipakai.`,
+  },
+  intakeSingleUpgrade: {
+    title: "Lampiran: foto barang upgrade",
+    text: `Minimal ${MIN_SINGLE_UPGRADE_PHOTOS} foto barang upgrade yang dibawa.`,
   },
   firstBuild: {
     title: "Foto Sebelum Dirakit (First Build)",

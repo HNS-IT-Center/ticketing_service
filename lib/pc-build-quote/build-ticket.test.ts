@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deviceTypeText, isBuildTicket, needsQuotation } from "./build-ticket";
+import { deviceTypeText, isBuildTicket, minBuildPhotos, needsQuotation } from "./build-ticket";
 import { attachmentLabelOf } from "@/components/tickets/proof";
 import { signedAfter } from "@/lib/session-token";
 
@@ -24,6 +24,14 @@ describe("needsQuotation", () => {
     expect(needsQuotation("upgrade", "PC_Gaming", 2)).toBe(true);
     expect(needsQuotation("upgrade", "Laptop_Office", 3)).toBe(false);
     expect(needsQuotation("service", "PC_Office", 5)).toBe(false);
+  });
+});
+
+describe("minBuildPhotos", () => {
+  it("asks three photos of a build, one of a one-item Upgrade", () => {
+    expect(minBuildPhotos("pc_build", "PC_Office", 0)).toBe(3);
+    expect(minBuildPhotos("upgrade", "PC_Office", 2)).toBe(3);
+    expect(minBuildPhotos("upgrade", "PC_Office", 1)).toBe(1);
   });
 });
 

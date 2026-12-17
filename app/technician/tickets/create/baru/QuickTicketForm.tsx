@@ -18,7 +18,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useDraft, useDraftKey } from "@/lib/draft";
 import { MAX_BUILD_PHOTOS, MAX_UNIT_PHOTOS } from "@/lib/attachment-kind";
-import { BUILD_PHOTO_GUIDE, MAX_DEVICE_TYPE_OTHER, MIN_BUILD_PHOTOS, MIN_UPGRADES_FOR_QUOTE, needsQuotation } from "@/lib/pc-build-quote/build-ticket";
+import { BUILD_PHOTO_GUIDE, MAX_DEVICE_TYPE_OTHER, MIN_SINGLE_UPGRADE_PHOTOS, MIN_UPGRADES_FOR_QUOTE, minBuildPhotos, needsQuotation } from "@/lib/pc-build-quote/build-ticket";
 import { MAX_PC_COMPONENTS, restorePickedItems, toPosted, type PickedItem } from "@/lib/catalog/picked-items";
 import type { UploadedQuote } from "@/lib/pc-build-quote/parse";
 import { isHandledActionError } from "@/lib/navigation-signal";
@@ -238,6 +238,9 @@ export default function QuickTicketForm({
   const isUpgradePc = isUpgrade && isPc(device);
   const isBuildForm = isBuild || isUpgradePc;
   const needsQuote = needsQuotation(ticketType, isBuild ? "PC_Office" : device, selectedUpgrades.length);
+  // Three photos, or one for a one-item Upgrade (owner, 2026-12-17).
+  const minPhotos = minBuildPhotos(ticketType, isBuild ? "PC_Office" : device, selectedUpgrades.length);
+  const photoGuide = minPhotos === MIN_SINGLE_UPGRADE_PHOTOS ? BUILD_PHOTO_GUIDE.intakeSingleUpgrade : BUILD_PHOTO_GUIDE.intake;
   const store = storeLocations.find((s) => s.id === storeLocationId) ?? null;
   const isTechnician = technicians.some((t) => t.id === currentUserId);
 
@@ -336,8 +339,8 @@ export default function QuickTicketForm({
     // Upgrade on a Rakitan PC (2026-12-17); short, like the other lines of the summary.
     if (needsQuote && !quote) e.quote = isBuild ? "Muat quotation rakitan dulu (kode atau PDF)." : "Muat quotation upgrade dulu (kode atau PDF).";
     if (needsQuote && quote && !quoteFullyChecked(quote, quoteChecked)) e.quote = "Centang setiap barang yang sesuai dengan yang dibawa.";
-    if (isBuildForm && (!needsQuote || quote) && buildPhotoUrls.length < MIN_BUILD_PHOTOS) {
-      e.buildPhotos = `Lampirkan minimal ${MIN_BUILD_PHOTOS} foto rakitan & komponen.`;
+    if (isBuildForm && (!needsQuote || quote) && buildPhotoUrls.length < minPhotos) {
+      e.buildPhotos = minPhotos === MIN_SINGLE_UPGRADE_PHOTOS ? "Lampirkan minimal 1 foto barang upgrade." : `Lampirkan minimal ${minPhotos} foto rakitan & komponen.`;
     }
     if ((ticketType === "service" || isClaim) && !notes.trim()) e.notes = "Tulis keluhan customer.";
     // A PC build is answered for by its sales; the customer is optional
@@ -651,15 +654,15 @@ export default function QuickTicketForm({
 
             {isBuildForm && (!needsQuote || quote) && (
               <Group
-                label={BUILD_PHOTO_GUIDE.intake.title}
+                label={photoGuide.title}
                 required
-                hint={`(minimal ${MIN_BUILD_PHOTOS}, maks ${MAX_BUILD_PHOTOS})`}
+                hint={`(minimal ${minPhotos}, maks ${MAX_BUILD_PHOTOS})`}
                 error={showErr("buildPhotos")}
               >
-                <p className="text-sm text-muted-foreground">{BUILD_PHOTO_GUIDE.intake.text}</p>
+                <p className="text-sm text-muted-foreground">{photoGuide.text}</p>
                 <FileUpload value={buildPhotos} onChange={onUpload(setBuildPhotos, setBuildPhotoUrls)} maxFiles={MAX_BUILD_PHOTOS} accept="image/*,image/heic,image/heif" />
-                <p className={cn("text-xs", buildPhotoUrls.length >= MIN_BUILD_PHOTOS ? "text-tone-green-fg" : "text-muted-foreground")}>
-                  {buildPhotoUrls.length} dari minimal {MIN_BUILD_PHOTOS} foto terunggah.
+                <p className={cn("text-xs", buildPhotoUrls.length >= minPhotos ? "text-tone-green-fg" : "text-muted-foreground")}>
+                  {buildPhotoUrls.length} dari minimal {minPhotos} foto terunggah.
                 </p>
                 {buildPhotos.length === 0 && buildPhotoUrls.length > 0 && <p className="text-xs text-muted-foreground">{buildPhotoUrls.length} foto dari draf sudah terunggah.</p>}
               </Group>

@@ -86,6 +86,16 @@ export const FIRST_BUILD_BEFORE_START =
 export const ASSEMBLY_PRICE_BEFORE_START =
   "Isi dulu harga Jasa Rakit PC di Rincian Biaya. Harga jasa rakit upgrade ditentukan teknisi, bukan dari quotation. Setelah itu baru bisa mulai kerja.";
 
+/**
+ * Sales and the RMA desk do not open Upgrade tickets (owner, 2026-12-17):
+ * an Upgrade is taken in by a technician or an administrator.
+ */
+export function mayCreateUpgrade(role: string | null | undefined): boolean {
+  return role !== "Sales" && role !== "RMA";
+}
+
+export const UPGRADE_NOT_FOR_ROLE = "Tiket Upgrade dibuat oleh teknisi atau admin, bukan dari akun Sales atau RMA.";
+
 /** The longest typed device kind for an Upgrade under "Lainnya", e.g. "PC AIO". */
 export const MAX_DEVICE_TYPE_OTHER = 60;
 

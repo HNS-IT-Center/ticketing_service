@@ -48,6 +48,8 @@ type Props = {
   myStores: { id: string; name: string }[];
   currentUserId: string;
   currentUserName: string;
+  /** False for Sales and RMA: they do not open Upgrade tickets (mayCreateUpgrade). */
+  allowUpgrade?: boolean;
   catalogEnabled?: boolean;
   /** Whether PC-build quotations can be loaded from the e-commerce site. */
   quoteApiEnabled?: boolean;
@@ -168,6 +170,7 @@ export default function QuickTicketForm({
   currentUserName,
   catalogEnabled = false,
   quoteApiEnabled = false,
+  allowUpgrade = true,
 }: Props) {
   const uid = useId();
   const router = useRouter();
@@ -258,7 +261,8 @@ export default function QuickTicketForm({
     const d = draft.offer.data as typeof draftData;
     setRestoredAt(draft.offer.savedAt);
     // Drafts from before 2026-11-14 held "Laptop"/"PC"; those are asked again.
-    setTicketType(d.ticketType); setDevice(DEVICES.some((x) => x.id === d.device) ? (d.ticketType === "upgrade" ? asUpgradeDevice(d.device) : d.device) : ""); setOwner(d.owner);
+    // A draft's Upgrade is dropped for an account that may not open one.
+    setTicketType(d.ticketType === "upgrade" && !allowUpgrade ? "" : d.ticketType); setDevice(DEVICES.some((x) => x.id === d.device) ? (d.ticketType === "upgrade" ? asUpgradeDevice(d.device) : d.device) : ""); setOwner(d.owner);
     setDeviceTypeOther(d.deviceTypeOther ?? "");
     setStockOrigin(d.stockOrigin); setCleaningPackage(d.cleaningPackage); setSelectedUpgrades(d.selectedUpgrades);
     setUpgradeItems(Object.fromEntries(Object.entries(d.upgradeItems ?? {}).map(([k, v]) => [k, restorePickedItems(v).slice(0, 1)])));
@@ -521,7 +525,7 @@ export default function QuickTicketForm({
           <Section n={1} title="Mau dikerjakan apa?">
             <Group label="Jenis pekerjaan" required error={showErr("ticketType")}>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
-                {TYPES.map((t) => (
+                {TYPES.filter((t) => allowUpgrade || t.id !== "upgrade").map((t) => (
                   <button
                     key={t.id}
                     type="button"

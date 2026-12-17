@@ -5,13 +5,14 @@ import { PageHeader } from "@/components/app/PageHeader";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import QuickTicketForm from "./QuickTicketForm";
+import { mayCreateUpgrade } from "@/lib/pc-build-quote/build-ticket";
 
 /**
  * The one-page Buat Tiket form with its data — shared by the technician and
  * admin portals. The caller checks who may open it; the old wizard at
  * `oldFormHref` stays available.
  */
-export default async function QuickCreate({ userId, oldFormHref }: { userId: string; oldFormHref: string }) {
+export default async function QuickCreate({ userId, role, oldFormHref }: { userId: string; role: string; oldFormHref: string }) {
   const [storeLocations, technicians, sales, upgrades, myStores, me] = await Promise.all([
     db.storeLocation.findMany({ where: { is_active: true }, select: { id: true, name: true, code: true }, orderBy: { name: "asc" } }),
     db.user.findMany({
@@ -50,6 +51,7 @@ export default async function QuickCreate({ userId, oldFormHref }: { userId: str
         currentUserName={me?.name ?? ""}
         catalogEnabled={isCatalogConfigured()}
         quoteApiEnabled={isEcommerceConfigured()}
+        allowUpgrade={mayCreateUpgrade(role)}
       />
     </div>
   );

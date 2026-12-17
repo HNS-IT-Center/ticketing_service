@@ -1,6 +1,7 @@
 import { requirePage } from "@/lib/page-access";
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/session";
+import { mayCreateUpgrade } from "@/lib/pc-build-quote/build-ticket";
 import CreateTicketForm from "@/app/technician/tickets/create/CreateTicketForm";
 import { PageHeader } from "@/components/app/PageHeader";
 import { isCatalogConfigured } from "@/lib/catalog/hns-data";
@@ -41,6 +42,7 @@ export default async function SalesCreateTicketPage() {
         upgrades={upgrades}
         catalogEnabled={isCatalogConfigured()}
         quoteApiEnabled={isEcommerceConfigured()}
+        allowUpgrade={mayCreateUpgrade(session.role)}
         defaultStoreLocationId={defaultStoreLocationId}
       />
     </div>

@@ -1,6 +1,7 @@
 import { requirePage } from "@/lib/page-access";
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/session";
+import { mayCreateUpgrade } from "@/lib/pc-build-quote/build-ticket";
 import CreateTicketForm from "@/app/technician/tickets/create/CreateTicketForm";
 import { PageHeader } from "@/components/app/PageHeader";
 import { isCatalogConfigured } from "@/lib/catalog/hns-data";
@@ -19,7 +20,7 @@ export const metadata = { title: "Create Ticket — HNS IT Center" };
  * `[ticketId]` resolver, so /rma/tickets/create lands here.
  */
 export default async function RmaCreateTicketPage() {
-  await requireRole("RMA", "Administrator");
+  const session = await requireRole("RMA", "Administrator");
   await requirePage("page_create_ticket");
 
   const [storeLocations, technicians, sales, upgrades] = await Promise.all([
@@ -46,6 +47,7 @@ export default async function RmaCreateTicketPage() {
         upgrades={upgrades}
         catalogEnabled={isCatalogConfigured()}
         quoteApiEnabled={isEcommerceConfigured()}
+        allowUpgrade={mayCreateUpgrade(session.role)}
       />
     </div>
   );

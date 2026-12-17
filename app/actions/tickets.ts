@@ -36,6 +36,8 @@ import {
   buildPhotosTooFew,
   MAX_DEVICE_TYPE_OTHER,
   UPGRADE_PC_NEEDS_QUOTE,
+  UPGRADE_NOT_FOR_ROLE,
+  mayCreateUpgrade,
   minBuildPhotos,
   isBuildTicket,
   needsQuotation,
@@ -192,6 +194,7 @@ export async function createTicketAction(formData: FormData) {
   // A Rakit PC ticket, and an Upgrade on a Rakitan PC, are worked from the
   // e-commerce quotation with intake, first-build and finished photos
   // (lib/pc-build-quote/build-ticket, owner 2026-12-17).
+  if (ticket_type === "upgrade" && !mayCreateUpgrade(session.role)) return { error: UPGRADE_NOT_FOR_ROLE };
   const buildTicket = isBuildTicket(ticket_type, device_type);
   // An Upgrade is on a Rakitan PC, a laptop, or a device typed under
   // "Lainnya" (a PC AIO) — no Office/Gaming split any more.

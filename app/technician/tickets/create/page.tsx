@@ -8,5 +8,5 @@ export const metadata = { title: "Buat Tiket — HNS IT Center" };
 export default async function TechnicianCreateTicketPage() {
   const session = await requireRole("Technician", "Sales", "Administrator");
   await requirePage("page_create_ticket");
-  return <QuickCreate userId={session.userId} oldFormHref="/technician/tickets/create/lama" />;
+  return <QuickCreate userId={session.userId} role={session.role} oldFormHref="/technician/tickets/create/lama" />;
 }

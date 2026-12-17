@@ -37,6 +37,8 @@ type Props = {
   catalogEnabled?: boolean;
   /** Whether PC-build quotations can be loaded from the e-commerce site. */
   quoteApiEnabled?: boolean;
+  /** False for Sales and RMA: they do not open Upgrade tickets (mayCreateUpgrade). */
+  allowUpgrade?: boolean;
 };
 
 const STEPS = ["Intake & Assign", "Choose Device", "Service Details", "Confirm"];
@@ -185,7 +187,7 @@ function Uploading({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function CreateTicketForm({ storeLocations, technicians, sales, upgrades, defaultStoreLocationId, catalogEnabled = false, quoteApiEnabled = false }: Props) {
+export default function CreateTicketForm({ storeLocations, technicians, sales, upgrades, defaultStoreLocationId, catalogEnabled = false, quoteApiEnabled = false, allowUpgrade = true }: Props) {
   const [step, setStep] = useState(1);
   const uid = useId();
   const router = useRouter();
@@ -278,7 +280,7 @@ export default function CreateTicketForm({ storeLocations, technicians, sales, u
     setStep(d.step); setStoreLocationId(d.storeLocationId); setTechnicianId(d.technicianId);
     setSalesId(d.salesId); setUnitOwnership(d.unitOwnership); setStockOrigin(d.stockOrigin);
     setCustomerName(d.customerName); setCustomerEmail(d.customerEmail); setPhone(d.phone);
-    setGridDevice(d.gridDevice); setTicketType(d.ticketType); setDeviceType(d.deviceType);
+    setGridDevice(d.gridDevice); setTicketType(d.ticketType === "upgrade" && !allowUpgrade ? "" : d.ticketType); setDeviceType(d.deviceType);
     setDeviceName(d.deviceName); setDeviceCatalog(d.deviceCatalog ?? null);
     setDeviceSn(d.deviceSn); setPurchaseDate(d.purchaseDate);
     setConditions(d.conditions); setSelectedAccessories(d.selectedAccessories);
@@ -339,7 +341,7 @@ export default function CreateTicketForm({ storeLocations, technicians, sales, u
     // It applies to any physical unit still under warranty; a Build PC is a
     // service we perform, not a unit that gets claimed.
     if (gridDevice === "Laptop" || gridDevice === "Computer")
-      return ["service", "cleaning", "upgrade", "warranty_claim"];
+      return allowUpgrade ? ["service", "cleaning", "upgrade", "warranty_claim"] : ["service", "cleaning", "warranty_claim"];
     if (gridDevice === "Printer" || gridDevice === "Others")
       return ["service", "cleaning", "warranty_claim"];
     if (gridDevice === "Build PC") return ["pc_build"];

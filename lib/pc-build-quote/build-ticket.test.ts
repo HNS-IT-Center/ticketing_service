@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILD_PHOTO_GUIDE, deviceTypeText, intakePhotoGuide, isBuildTicket, minBuildPhotos, needsQuotation } from "./build-ticket";
+import { BUILD_PHOTO_GUIDE, deviceTypeText, intakePhotoGuide, isBuildTicket, mayCreateUpgrade, minBuildPhotos, needsQuotation } from "./build-ticket";
 import { attachmentLabelOf } from "@/components/tickets/proof";
 import { signedAfter } from "@/lib/session-token";
 
@@ -42,6 +42,13 @@ describe("intakePhotoGuide", () => {
     expect(intakePhotoGuide("pc_build", "PC_Office", 0)).toBe(BUILD_PHOTO_GUIDE.intake);
     expect(intakePhotoGuide("upgrade", "Laptop_Office", 1)).toBeNull();
     expect(intakePhotoGuide("service", "PC_Gaming", 0)).toBeNull();
+  });
+});
+
+describe("mayCreateUpgrade", () => {
+  it("lets technicians and admins open an Upgrade, not Sales nor RMA", () => {
+    for (const r of ["Technician", "Administrator", "Owner"]) expect(mayCreateUpgrade(r)).toBe(true);
+    for (const r of ["Sales", "RMA"]) expect(mayCreateUpgrade(r)).toBe(false);
   });
 });
 

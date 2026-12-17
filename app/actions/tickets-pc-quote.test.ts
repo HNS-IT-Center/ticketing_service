@@ -8,7 +8,7 @@
  * tests in lib/pc-build-quote), the catalogue API is replaced, and the
  * e-commerce API answers with the contract's fixture through a stubbed fetch.
  */
-import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import fixture from "@/lib/pc-build-quote/__fixtures__/quote-hnspc-0027.json";
 import apiFixture from "@/lib/ecommerce/__fixtures__/quote-api-0027.json";
 
@@ -456,12 +456,33 @@ describe("createTicketAction — Upgrade on a Rakitan PC (2026-12-17)", () => {
     await db.ticketUpgradeDetail.deleteMany({ where: { ticket_id: { in: ids } } });
     await db.upgrade.deleteMany({ where: { id: { in: upgradeIds } } });
   });
+  // An Upgrade is opened by a technician or an admin, never Sales or RMA.
+  beforeEach(() => {
+    session.userId = users.tech;
+    session.role = "Technician";
+  });
+  afterEach(() => {
+    session.userId = users.sales;
+    session.role = "Sales";
+  });
   const picks = (n: number) => JSON.stringify(upgradeIds.slice(0, n).map((upgradeId) => ({ upgradeId, item: null })));
   const upgradeForm = (overrides: Record<string, string | string[] | null> = {}) =>
     buildForm({ ticket_type: "upgrade", device_type: "PC_Office", pc_components_json: null, upgrade_selections_json: picks(2), ...overrides });
   const noQuote = { quote_url: null, quote_checked_count: null };
   const freeQuote = () =>
     db.ticket.updateMany({ where: { store_location_id: storeId, status: { not: "cancelled" } }, data: { status: "cancelled" } });
+
+  it("refuses an Upgrade from a Sales or RMA account, and creates nothing", async () => {
+    const before = await db.ticket.count({ where: { store_location_id: storeId } });
+    const one = { ...noQuote, upgrade_selections_json: picks(1), build_photo_urls: ["https://r2.test/temp/u/a.jpg"] };
+    for (const role of ["Sales", "RMA"]) {
+      session.role = role;
+      expect(await createTicketAction(upgradeForm(one))).toEqual({
+        error: "Tiket Upgrade dibuat oleh teknisi atau admin, bukan dari akun Sales atau RMA.",
+      });
+    }
+    expect(await db.ticket.count({ where: { store_location_id: storeId } })).toBe(before);
+  });
 
   it("refuses an Upgrade of two items or more without its quotation, and creates nothing", async () => {
     await freeQuote();

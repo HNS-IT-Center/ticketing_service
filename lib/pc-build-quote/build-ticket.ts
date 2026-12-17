@@ -2,8 +2,10 @@
  * Which tickets are worked like a PC build, and what their photos are
  * (owner, 2026-12-17).
  *
- * A Rakit PC ticket, and an Upgrade on a Rakitan PC, are both opened from the
- * e-commerce quotation and carry three sets of photos:
+ * A Rakit PC ticket, and an Upgrade on a Rakitan PC, carry three sets of
+ * photos. A Rakit PC is always opened from the e-commerce quotation; an
+ * Upgrade only when it brings MIN_UPGRADES_FOR_QUOTE items or more — a single
+ * item is picked from the catalogue instead (owner, 2026-12-17):
  *
  *   1. Lampiran — at intake, at least MIN_BUILD_PHOTOS: the build as on the
  *      quotation and every component brought in (AttachmentKind build_photo).
@@ -30,14 +32,30 @@ export function isBuildTicket(ticketType: string | null | undefined, deviceType:
   return ticketType === "pc_build" || (ticketType === "upgrade" && isPcDevice(deviceType));
 }
 
+/** An Upgrade on a Rakitan PC with this many upgrade items or more comes from a quotation. */
+export const MIN_UPGRADES_FOR_QUOTE = 2;
+
+/**
+ * Whether the ticket must be opened from an e-commerce quotation: every Rakit
+ * PC, and an Upgrade on a Rakitan PC bringing MIN_UPGRADES_FOR_QUOTE items or more.
+ */
+export function needsQuotation(
+  ticketType: string | null | undefined,
+  deviceType: string | null | undefined,
+  upgradeCount: number,
+): boolean {
+  if (ticketType === "pc_build") return true;
+  return ticketType === "upgrade" && isPcDevice(deviceType) && upgradeCount >= MIN_UPGRADES_FOR_QUOTE;
+}
+
 /** Intake photos of the build and its components, at least this many. */
 export const MIN_BUILD_PHOTOS = 3;
 
 export const UPGRADE_PC_NEEDS_QUOTE =
-  "Upgrade Rakitan PC wajib dibuat dari quotation. Masukkan kode quotation atau unggah PDF-nya, lalu centang setiap barang yang dibawa.";
+  `Upgrade Rakitan PC dengan ${MIN_UPGRADES_FOR_QUOTE} barang atau lebih wajib dibuat dari quotation. Masukkan kode quotation atau unggah PDF-nya, lalu centang setiap barang yang dibawa.`;
 
 export const BUILD_PHOTOS_TOO_FEW =
-  `Lampirkan minimal ${MIN_BUILD_PHOTOS} foto: rakitan sesuai quotation dan setiap komponen yang dibawa.`;
+  `Lampirkan minimal ${MIN_BUILD_PHOTOS} foto: rakitannya dan setiap komponen atau barang yang dibawa.`;
 
 export const FIRST_BUILD_BEFORE_START =
   "Upload dulu Foto Sebelum Dirakit (First Build): semua komponen disusun sebelum dirakit. Setelah itu baru bisa mulai kerja.";
@@ -52,7 +70,7 @@ export const MAX_DEVICE_TYPE_OTHER = 60;
 export const BUILD_PHOTO_GUIDE = {
   intake: {
     title: "Lampiran: foto rakitan & komponen",
-    text: `Minimal ${MIN_BUILD_PHOTOS} foto: rakitan sesuai quotation (PDF) dan foto setiap komponen yang dibawa/dipakai.`,
+    text: `Minimal ${MIN_BUILD_PHOTOS} foto: rakitannya (sesuai quotation bila ada) dan foto setiap komponen atau barang yang dibawa/dipakai.`,
   },
   firstBuild: {
     title: "Foto Sebelum Dirakit (First Build)",

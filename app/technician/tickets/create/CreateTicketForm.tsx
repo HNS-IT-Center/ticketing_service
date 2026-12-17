@@ -13,7 +13,7 @@ import { appendQuoteFields, quoteBuildIndexes, quoteFullyChecked } from "@/compo
 import type { UploadedQuote } from "@/lib/pc-build-quote/parse";
 import { normalizeName } from "@/lib/pc-build-quote/sales";
 import { PC_BUILD_NEEDS_QUOTE } from "@/lib/pc-build-quote/required";
-import { BUILD_PHOTO_GUIDE, MIN_BUILD_PHOTOS, UPGRADE_PC_NEEDS_QUOTE } from "@/lib/pc-build-quote/build-ticket";
+import { BUILD_PHOTO_GUIDE, BUILD_PHOTOS_TOO_FEW, MIN_BUILD_PHOTOS, MIN_UPGRADES_FOR_QUOTE, UPGRADE_PC_NEEDS_QUOTE } from "@/lib/pc-build-quote/build-ticket";
 import UnitField, { type PickedUnit } from "@/components/catalog/UnitField";
 import CatalogItemList from "@/components/catalog/CatalogItemList";
 import { MAX_PC_COMPONENTS, restorePickedItems, toPosted, type PickedItem } from "@/lib/catalog/picked-items";
@@ -323,9 +323,12 @@ export default function CreateTicketForm({ storeLocations, technicians, sales, u
     </p>
   );
 
-  // An Upgrade on a "Computer" is an Upgrade on a Rakitan PC: worked from its
-  // quotation like a build (lib/pc-build-quote/build-ticket, 2026-12-17).
+  // An Upgrade on a "Computer" is an Upgrade on a Rakitan PC: photographed like
+  // a build, and from its quotation when it brings two items or more
+  // (lib/pc-build-quote/build-ticket, 2026-12-17).
   const isUpgradePc = ticketType === "upgrade" && gridDevice === "Computer";
+  const upgradeQuote = isUpgradePc && selectedUpgrades.length >= MIN_UPGRADES_FOR_QUOTE;
+  const usesQuote = ticketType === "pc_build" || upgradeQuote;
 
   const getAvailableCases = () => {
     if (isStoreStock) return gridDevice && gridDevice !== "Build PC" ? ["warranty_claim"] : [];
@@ -373,13 +376,13 @@ export default function CreateTicketForm({ storeLocations, technicians, sales, u
       if (ticketType === "cleaning" && !cleaningPackage) errs.cleaningPackage = "Cleaning package is required.";
       if (ticketType === "upgrade" && selectedUpgrades.length === 0) errs.selectedUpgrades = "Please select at least one upgrade.";
       if (ticketType === "pc_build" && !quote) errs.quote = PC_BUILD_NEEDS_QUOTE;
-      if (isUpgradePc && !quote) errs.quote = UPGRADE_PC_NEEDS_QUOTE;
-      if ((ticketType === "pc_build" || isUpgradePc) && quote) {
-        if (!quoteFullyChecked(quote, quoteChecked)) {
-          errs.quote = "Centang setiap komponen yang sesuai dengan barang yang dibawa. Bila ada yang tidak sesuai, tekan \u201cAda yang tidak sesuai?\u201d.";
-        }
+      if (upgradeQuote && !quote) errs.quote = UPGRADE_PC_NEEDS_QUOTE;
+      if (usesQuote && quote && !quoteFullyChecked(quote, quoteChecked)) {
+        errs.quote = "Centang setiap komponen yang sesuai dengan barang yang dibawa. Bila ada yang tidak sesuai, tekan \u201cAda yang tidak sesuai?\u201d.";
+      }
+      if ((ticketType === "pc_build" || isUpgradePc) && (!usesQuote || quote)) {
         if (isUploadingBuildPhotos) errs.buildPhotos = "Tunggu sampai foto selesai terunggah.";
-        else if (buildPhotoUrls.length < MIN_BUILD_PHOTOS) errs.buildPhotos = `Lampirkan minimal ${MIN_BUILD_PHOTOS} foto: rakitan sesuai quotation dan setiap komponen yang dibawa.`;
+        else if (buildPhotoUrls.length < MIN_BUILD_PHOTOS) errs.buildPhotos = BUILD_PHOTOS_TOO_FEW;
       }
     }
     if (step === 4) {
@@ -513,10 +516,8 @@ export default function CreateTicketForm({ storeLocations, technicians, sales, u
       if (deviceSn) fd.append("device_sn", deviceSn);
       if (ticketType === "warranty_claim" && purchaseDate) fd.append("purchase_date", purchaseDate);
       if (ticketType === "pc_build") fd.append("pc_components_json", JSON.stringify(pcComponents.map(toPosted)));
-      if ((ticketType === "pc_build" || isUpgradePc) && quote) {
-        appendQuoteFields(fd, quote, quoteChecked);
-        buildPhotoUrls.forEach((url) => fd.append("build_photo_urls", url));
-      }
+      if (usesQuote && quote) appendQuoteFields(fd, quote, quoteChecked);
+      if (ticketType === "pc_build" || isUpgradePc) buildPhotoUrls.forEach((url) => fd.append("build_photo_urls", url));
       fd.append("device_condition", conditions.join(", ")); // Saved to new field
 
       let accList = [...selectedAccessories];
@@ -536,7 +537,8 @@ export default function CreateTicketForm({ storeLocations, technicians, sales, u
           "upgrade_selections_json",
           JSON.stringify(
             selectedUpgrades.map((id) => {
-              const item = upgradeItems[id]?.at(0);
+              // With a quotation the goods are ticked on it, not picked per upgrade.
+              const item = upgradeQuote ? undefined : upgradeItems[id]?.at(0);
               return { upgradeId: id, item: item ? toPosted(item) : null };
             })
           )
@@ -1202,44 +1204,6 @@ export default function CreateTicketForm({ storeLocations, technicians, sales, u
               {/* Upgrade Part */}
               {ticketType === "upgrade" && (
                 <div className="flex flex-col gap-5">
-                  {isUpgradePc && (
-                    <>
-                      <FieldGroup
-                        label="Quotation Upgrade"
-                        required
-                        help="Upgrade Rakitan PC dibuat dari quotation e-commerce, seperti Build PC. Centang setiap barang yang dibawa."
-                      >
-                        <QuoteChecklist
-                          quote={quote}
-                          onQuoteChange={handleQuoteChange}
-                          checked={quoteChecked}
-                          onCheckedChange={setQuoteChecked}
-                          error={errors.quote}
-                          apiEnabled={quoteApiEnabled}
-                        />
-                      </FieldGroup>
-                      {quote && (
-                        <FieldGroup
-                          label={BUILD_PHOTO_GUIDE.intake.title}
-                          required
-                          hint={`(minimal ${MIN_BUILD_PHOTOS}, maks ${MAX_BUILD_PHOTOS})`}
-                          help={BUILD_PHOTO_GUIDE.intake.text}
-                          error={errors.buildPhotos}
-                        >
-                          <FileUpload
-                            value={buildPhotos}
-                            onChange={handleBuildPhotoUpload}
-                            maxFiles={MAX_BUILD_PHOTOS}
-                            accept="image/*,image/heic,image/heif"
-                          />
-                          {buildPhotos.length === 0 && buildPhotoUrls.length > 0 && (
-                            <p className="text-xs text-muted-foreground">{buildPhotoUrls.length} foto dari draft sudah terunggah.</p>
-                          )}
-                          {isUploadingBuildPhotos && <Uploading>Mengunggah foto…</Uploading>}
-                        </FieldGroup>
-                      )}
-                    </>
-                  )}
                   <FieldGroup label="Select Upgrades" required error={errors.selectedUpgrades}>
                     <div className="flex flex-wrap gap-2">
                       {upgrades
@@ -1263,7 +1227,7 @@ export default function CreateTicketForm({ storeLocations, technicians, sales, u
 
                   {/* The item fitted for each chosen upgrade: the type keeps its
                       points, this records what was actually put in. */}
-                  {upgrades
+                  {!upgradeQuote && upgrades
                     .filter((u) => selectedUpgrades.includes(u.id))
                     .map((u) => (
                       <FieldGroup key={u.id} label={`Barang untuk ${u.name}`} hint="(opsional)">
@@ -1278,6 +1242,47 @@ export default function CreateTicketForm({ storeLocations, technicians, sales, u
                         />
                       </FieldGroup>
                     ))}
+
+                  {isUpgradePc && (
+                    <>
+                      {upgradeQuote && (
+                      <FieldGroup
+                        label="Quotation Upgrade"
+                        required
+                        help={`Upgrade Rakitan PC dengan ${MIN_UPGRADES_FOR_QUOTE} barang atau lebih dibuat dari quotation e-commerce, seperti Build PC. Centang setiap barang yang dibawa.`}
+                      >
+                        <QuoteChecklist
+                          quote={quote}
+                          onQuoteChange={handleQuoteChange}
+                          checked={quoteChecked}
+                          onCheckedChange={setQuoteChecked}
+                          error={errors.quote}
+                          apiEnabled={quoteApiEnabled}
+                        />
+                      </FieldGroup>
+                      )}
+                      {(!upgradeQuote || quote) && (
+                        <FieldGroup
+                          label={BUILD_PHOTO_GUIDE.intake.title}
+                          required
+                          hint={`(minimal ${MIN_BUILD_PHOTOS}, maks ${MAX_BUILD_PHOTOS})`}
+                          help={BUILD_PHOTO_GUIDE.intake.text}
+                          error={errors.buildPhotos}
+                        >
+                          <FileUpload
+                            value={buildPhotos}
+                            onChange={handleBuildPhotoUpload}
+                            maxFiles={MAX_BUILD_PHOTOS}
+                            accept="image/*,image/heic,image/heif"
+                          />
+                          {buildPhotos.length === 0 && buildPhotoUrls.length > 0 && (
+                            <p className="text-xs text-muted-foreground">{buildPhotoUrls.length} foto dari draft sudah terunggah.</p>
+                          )}
+                          {isUploadingBuildPhotos && <Uploading>Mengunggah foto…</Uploading>}
+                        </FieldGroup>
+                      )}
+                    </>
+                  )}
 
                   <FieldGroup
                     label="Attachment (Upgraded Item)"

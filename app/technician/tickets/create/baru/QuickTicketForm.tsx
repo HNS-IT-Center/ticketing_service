@@ -18,7 +18,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useDraft, useDraftKey } from "@/lib/draft";
 import { MAX_BUILD_PHOTOS, MAX_UNIT_PHOTOS } from "@/lib/attachment-kind";
-import { BUILD_PHOTO_GUIDE, MAX_DEVICE_TYPE_OTHER, MIN_BUILD_PHOTOS } from "@/lib/pc-build-quote/build-ticket";
+import { BUILD_PHOTO_GUIDE, MAX_DEVICE_TYPE_OTHER, MIN_BUILD_PHOTOS, MIN_UPGRADES_FOR_QUOTE, needsQuotation } from "@/lib/pc-build-quote/build-ticket";
 import { MAX_PC_COMPONENTS, restorePickedItems, toPosted, type PickedItem } from "@/lib/catalog/picked-items";
 import type { UploadedQuote } from "@/lib/pc-build-quote/parse";
 import { isHandledActionError } from "@/lib/navigation-signal";
@@ -232,9 +232,12 @@ export default function QuickTicketForm({
   const isBuild = ticketType === "pc_build";
   const isUpgrade = ticketType === "upgrade";
   const isUpgradeOther = isUpgrade && device === "Other_Device";
-  // A Rakit PC ticket and an Upgrade on a Rakitan PC: from the quotation, with
-  // the build's intake photos (lib/pc-build-quote/build-ticket).
-  const needsQuote = isBuild || (isUpgrade && isPc(device));
+  // A Rakit PC ticket and an Upgrade on a Rakitan PC carry the build's intake
+  // photos and have no "Unitnya" section; Rakit PC and an Upgrade of two items
+  // or more come from the quotation (lib/pc-build-quote/build-ticket).
+  const isUpgradePc = isUpgrade && isPc(device);
+  const isBuildForm = isBuild || isUpgradePc;
+  const needsQuote = needsQuotation(ticketType, isBuild ? "PC_Office" : device, selectedUpgrades.length);
   const store = storeLocations.find((s) => s.id === storeLocationId) ?? null;
   const isTechnician = technicians.some((t) => t.id === currentUserId);
 
@@ -332,9 +335,9 @@ export default function QuickTicketForm({
     // Every build comes from its quotation (owner, 2026-11-18), and so does an
     // Upgrade on a Rakitan PC (2026-12-17); short, like the other lines of the summary.
     if (needsQuote && !quote) e.quote = isBuild ? "Muat quotation rakitan dulu (kode atau PDF)." : "Muat quotation upgrade dulu (kode atau PDF).";
-    if (needsQuote && quote) {
-      if (!quoteFullyChecked(quote, quoteChecked)) e.quote = "Centang setiap barang yang sesuai dengan yang dibawa.";
-      if (buildPhotoUrls.length < MIN_BUILD_PHOTOS) e.buildPhotos = `Lampirkan minimal ${MIN_BUILD_PHOTOS} foto rakitan & komponen.`;
+    if (needsQuote && quote && !quoteFullyChecked(quote, quoteChecked)) e.quote = "Centang setiap barang yang sesuai dengan yang dibawa.";
+    if (isBuildForm && (!needsQuote || quote) && buildPhotoUrls.length < MIN_BUILD_PHOTOS) {
+      e.buildPhotos = `Lampirkan minimal ${MIN_BUILD_PHOTOS} foto rakitan & komponen.`;
     }
     if ((ticketType === "service" || isClaim) && !notes.trim()) e.notes = "Tulis keluhan customer.";
     // A PC build is answered for by its sales; the customer is optional
@@ -389,18 +392,21 @@ export default function QuickTicketForm({
       fd.append("device_type", finalDeviceType());
       if (isUpgradeOther) fd.append("device_type_other", deviceTypeOther.trim());
       fd.append("pickup_method", pickupMethod);
-      if (deviceName) fd.append("device_name", deviceName);
-      if (deviceCatalog) fd.append("device_catalog_item_id", String(deviceCatalog.id));
-      if (deviceSn.trim()) fd.append("device_sn", deviceSn.trim());
+      // A build ticket has no "Unitnya" section: a value left in the draft stays home.
+      if (!isBuildForm) {
+        if (deviceName) fd.append("device_name", deviceName);
+        if (deviceCatalog) fd.append("device_catalog_item_id", String(deviceCatalog.id));
+        if (deviceSn.trim()) fd.append("device_sn", deviceSn.trim());
+      }
       if (isClaim && purchaseDate) fd.append("purchase_date", purchaseDate);
       if (isBuild) fd.append("pc_components_json", JSON.stringify(pcComponents.map(toPosted)));
-      if (needsQuote && quote) {
-        appendQuoteFields(fd, quote, quoteChecked);
-        buildPhotoUrls.forEach((u) => fd.append("build_photo_urls", u));
+      if (needsQuote && quote) appendQuoteFields(fd, quote, quoteChecked);
+      if (isBuildForm) buildPhotoUrls.forEach((u) => fd.append("build_photo_urls", u));
+      if (!isBuildForm) {
+        if (conditions.length) fd.append("device_condition", conditions.join(", "));
+        const acc = [...accessories, ...(otherAccessory.trim() ? [otherAccessory.trim()] : [])];
+        if (acc.length) fd.append("accessories", acc.join(", "));
       }
-      if (conditions.length) fd.append("device_condition", conditions.join(", "));
-      const acc = [...accessories, ...(otherAccessory.trim() ? [otherAccessory.trim()] : [])];
-      if (acc.length) fd.append("accessories", acc.join(", "));
       // Trial: there is no column for the reason yet, so it rides on the notes.
       const noteText = [notes.trim(), noPhone && !isStoreStock ? `Kontak: tanpa nomor WhatsApp (${noPhoneReason}).` : ""].filter(Boolean).join("\n");
       if (noteText) fd.append("notes", noteText);
@@ -410,7 +416,8 @@ export default function QuickTicketForm({
         fd.append(
           "upgrade_selections_json",
           JSON.stringify(selectedUpgrades.map((id) => {
-            const item = upgradeItems[id]?.at(0);
+            // With a quotation the goods are ticked on it, not picked per upgrade.
+            const item = needsQuote ? undefined : upgradeItems[id]?.at(0);
             return { upgradeId: id, item: item ? toPosted(item) : null };
           })),
         );
@@ -419,7 +426,7 @@ export default function QuickTicketForm({
       if (isClaim) {
         if (!isStoreStock) invoiceUrls.forEach((u) => fd.append("preuploaded_urls", u));
         photoUrls.forEach((u) => fd.append("unit_photo_urls", u));
-      } else {
+      } else if (!isBuildForm) {
         photoUrls.forEach((u) => fd.append("preuploaded_urls", u));
       }
       fd.append("is_for_self", "0");
@@ -455,6 +462,11 @@ export default function QuickTicketForm({
           <>
             <dt className="text-muted-foreground">Komponen</dt>
             <dd className="font-medium">{quote ? `${quoteBuildIndexes(quote).length} dari quotation` : pcComponents.length ? `${pcComponents.length} komponen` : "—"}</dd>
+          </>
+        ) : isUpgradePc ? (
+          <>
+            <dt className="text-muted-foreground">Barang</dt>
+            <dd className="font-medium">{quote ? `${quoteBuildIndexes(quote).length} dari quotation` : `${selectedUpgrades.length} upgrade`}</dd>
           </>
         ) : (
           <>
@@ -545,8 +557,10 @@ export default function QuickTicketForm({
                     />
                   </FormField>
                 )}
-                {isUpgrade && device === "PC_Office" && (
-                  <p className="text-sm text-muted-foreground">Upgrade Rakitan PC dibuat dari quotation e-commerce, seperti Rakit PC.</p>
+                {isUpgradePc && (
+                  <p className="text-sm text-muted-foreground">
+                    1 barang upgrade: cari barangnya di katalog. {MIN_UPGRADES_FOR_QUOTE} barang atau lebih: dibuat dari quotation e-commerce, seperti Rakit PC.
+                  </p>
                 )}
               </Group>
             )}
@@ -582,7 +596,7 @@ export default function QuickTicketForm({
                       </Chip>
                     ))}
                 </div>
-                {upgrades
+                {!needsQuote && upgrades
                   .filter((u) => selectedUpgrades.includes(u.id))
                   .map((u) => (
                     <div key={u.id} className="flex flex-col gap-1.5">
@@ -632,26 +646,27 @@ export default function QuickTicketForm({
                   />
                 </Group>
                 )}
-                {quote && (
-                  <Group
-                    label={BUILD_PHOTO_GUIDE.intake.title}
-                    required
-                    hint={`(minimal ${MIN_BUILD_PHOTOS}, maks ${MAX_BUILD_PHOTOS})`}
-                    error={showErr("buildPhotos")}
-                  >
-                    <p className="text-sm text-muted-foreground">{BUILD_PHOTO_GUIDE.intake.text}</p>
-                    <FileUpload value={buildPhotos} onChange={onUpload(setBuildPhotos, setBuildPhotoUrls)} maxFiles={MAX_BUILD_PHOTOS} accept="image/*,image/heic,image/heif" />
-                    <p className={cn("text-xs", buildPhotoUrls.length >= MIN_BUILD_PHOTOS ? "text-tone-green-fg" : "text-muted-foreground")}>
-                      {buildPhotoUrls.length} dari minimal {MIN_BUILD_PHOTOS} foto terunggah.
-                    </p>
-                    {buildPhotos.length === 0 && buildPhotoUrls.length > 0 && <p className="text-xs text-muted-foreground">{buildPhotoUrls.length} foto dari draf sudah terunggah.</p>}
-                  </Group>
-                )}
               </div>
+            )}
+
+            {isBuildForm && (!needsQuote || quote) && (
+              <Group
+                label={BUILD_PHOTO_GUIDE.intake.title}
+                required
+                hint={`(minimal ${MIN_BUILD_PHOTOS}, maks ${MAX_BUILD_PHOTOS})`}
+                error={showErr("buildPhotos")}
+              >
+                <p className="text-sm text-muted-foreground">{BUILD_PHOTO_GUIDE.intake.text}</p>
+                <FileUpload value={buildPhotos} onChange={onUpload(setBuildPhotos, setBuildPhotoUrls)} maxFiles={MAX_BUILD_PHOTOS} accept="image/*,image/heic,image/heif" />
+                <p className={cn("text-xs", buildPhotoUrls.length >= MIN_BUILD_PHOTOS ? "text-tone-green-fg" : "text-muted-foreground")}>
+                  {buildPhotoUrls.length} dari minimal {MIN_BUILD_PHOTOS} foto terunggah.
+                </p>
+                {buildPhotos.length === 0 && buildPhotoUrls.length > 0 && <p className="text-xs text-muted-foreground">{buildPhotoUrls.length} foto dari draf sudah terunggah.</p>}
+              </Group>
             )}
           </Section>
 
-          {!isBuild && (
+          {!isBuildForm && (
             <Section n={2} title="Unitnya">
               <UnitField
                 catalogEnabled={catalogEnabled}

@@ -38,6 +38,7 @@ import {
   MIN_BUILD_PHOTOS,
   UPGRADE_PC_NEEDS_QUOTE,
   isBuildTicket,
+  needsQuotation,
 } from "@/lib/pc-build-quote/build-ticket";
 import { isAdminRole } from "@/lib/admin-roles";
 
@@ -300,6 +301,22 @@ export async function createTicketAction(formData: FormData) {
     if (!resolved.ok) return { error: resolved.error };
     pcComponents = resolved.items;
   }
+  if (ticket_type === "upgrade") {
+    const selections = formData.has("upgrade_selections_json")
+      ? parseUpgradeSelections(formData.get("upgrade_selections_json") as string | null)
+      : {
+          ok: true as const,
+          value: (formData.getAll("upgrade_ids") as string[]).filter(Boolean).map((upgradeId) => ({ upgradeId, item: null })),
+        };
+    if (!selections.ok) return { error: selections.error };
+    const resolved = await resolvePostedItems(selections.value.flatMap((s) => (s.item ? [s.item] : [])));
+    if (!resolved.ok) return { error: resolved.error };
+    let next = 0;
+    upgradeRows = selections.value.map((s) => ({
+      upgrade_id: s.upgradeId,
+      item: s.item ? (resolved.items.at(next++) ?? null) : null,
+    }));
+  }
 
   // A PC build opened from its e-commerce quotation (lib/pc-build-quote), read
   // from the e-commerce API (`quote_ref`) or from the uploaded PDF
@@ -359,10 +376,6 @@ export async function createTicketAction(formData: FormData) {
           "minta sales merevisi quotation lalu muat ulang quotation-nya.",
       };
     }
-    buildPhotoUrls = (formData.getAll("build_photo_urls") as string[]).filter(Boolean);
-    if (buildPhotoUrls.length < MIN_BUILD_PHOTOS) return { error: BUILD_PHOTOS_TOO_FEW };
-    if (buildPhotoUrls.length > MAX_BUILD_PHOTOS) return { error: `Maksimal ${MAX_BUILD_PHOTOS} foto komponen rakitan.` };
-    if (buildPhotoUrls.some((u) => !IMAGE_URL.test(u))) return { error: "Foto komponen rakitan harus berupa gambar." };
     // The quotation names its sales; a sales picked by hand on the form wins.
     if (!sales_id && quoteSales) sales_id = quoteSales.id;
   }
@@ -373,9 +386,18 @@ export async function createTicketAction(formData: FormData) {
   if (ticket_type === "pc_build" && !quote) {
     return { error: PC_BUILD_NEEDS_QUOTE };
   }
-  // The same for an Upgrade on a Rakitan PC (owner, 2026-12-17).
-  if (ticket_type === "upgrade" && buildTicket && !quote) {
+  // The same for an Upgrade on a Rakitan PC bringing two items or more; a
+  // single item is picked from the catalogue instead (owner, 2026-12-17).
+  if (ticket_type === "upgrade" && needsQuotation(ticket_type, device_type, upgradeRows.length) && !quote) {
     return { error: UPGRADE_PC_NEEDS_QUOTE };
+  }
+  // Every build ticket, quotation or not, comes in photographed: the build and
+  // each component or item brought in.
+  if (buildTicket) {
+    buildPhotoUrls = (formData.getAll("build_photo_urls") as string[]).filter(Boolean);
+    if (buildPhotoUrls.length < MIN_BUILD_PHOTOS) return { error: BUILD_PHOTOS_TOO_FEW };
+    if (buildPhotoUrls.length > MAX_BUILD_PHOTOS) return { error: `Maksimal ${MAX_BUILD_PHOTOS} foto komponen rakitan.` };
+    if (buildPhotoUrls.some((u) => !IMAGE_URL.test(u))) return { error: "Foto komponen rakitan harus berupa gambar." };
   }
   // The sales of a PC build, typed by name while sales still work in the
   // e-commerce system and have no account here (owner, 2026-11-14). Kept on the
@@ -385,22 +407,6 @@ export async function createTicketAction(formData: FormData) {
   if (typedSalesName && !sales_id) {
     const account = await findQuoteSales(typedSalesName);
     if (account) sales_id = account.id;
-  }
-  if (ticket_type === "upgrade") {
-    const selections = formData.has("upgrade_selections_json")
-      ? parseUpgradeSelections(formData.get("upgrade_selections_json") as string | null)
-      : {
-          ok: true as const,
-          value: (formData.getAll("upgrade_ids") as string[]).filter(Boolean).map((upgradeId) => ({ upgradeId, item: null })),
-        };
-    if (!selections.ok) return { error: selections.error };
-    const resolved = await resolvePostedItems(selections.value.flatMap((s) => (s.item ? [s.item] : [])));
-    if (!resolved.ok) return { error: resolved.error };
-    let next = 0;
-    upgradeRows = selections.value.map((s) => ({
-      upgrade_id: s.upgradeId,
-      item: s.item ? (resolved.items.at(next++) ?? null) : null,
-    }));
   }
 
   // Generate ticket code

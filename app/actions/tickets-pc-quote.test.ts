@@ -233,7 +233,7 @@ describe("createTicketAction — PC build from a quotation", () => {
   });
 
   it("refuses fewer than three photos of the build and components, or a non-image", async () => {
-    const tooFew = "Lampirkan minimal 3 foto: rakitan sesuai quotation dan setiap komponen yang dibawa.";
+    const tooFew = "Lampirkan minimal 3 foto: rakitannya dan setiap komponen atau barang yang dibawa.";
     expect(await createTicketAction(buildForm({ build_photo_urls: null }))).toEqual({ error: tooFew });
     expect(
       await createTicketAction(buildForm({ build_photo_urls: ["https://r2.test/temp/u/a.jpg", "https://r2.test/temp/u/b.jpg"] })),
@@ -443,16 +443,31 @@ describe("createTicketAction — nobody assigned", () => {
 });
 
 describe("createTicketAction — Upgrade on a Rakitan PC (2026-12-17)", () => {
+  // Two upgrades or more come from the quotation; a single one is picked from
+  // the catalogue (owner, 2026-12-17). Every one of them is photographed.
+  let upgradeIds: string[] = [];
+  beforeAll(async () => {
+    upgradeIds = await Promise.all(
+      ["RAM", "SSD"].map((n) => db.upgrade.create({ data: { name: `${CODE} ${n}`, points: 2 }, select: { id: true } }).then((u) => u.id)),
+    );
+  });
+  afterAll(async () => {
+    const ids = (await db.ticket.findMany({ where: { store_location_id: storeId }, select: { id: true } })).map((t) => t.id);
+    await db.ticketUpgradeDetail.deleteMany({ where: { ticket_id: { in: ids } } });
+    await db.upgrade.deleteMany({ where: { id: { in: upgradeIds } } });
+  });
+  const picks = (n: number) => JSON.stringify(upgradeIds.slice(0, n).map((upgradeId) => ({ upgradeId, item: null })));
   const upgradeForm = (overrides: Record<string, string | string[] | null> = {}) =>
-    buildForm({ ticket_type: "upgrade", device_type: "PC_Office", pc_components_json: null, ...overrides });
+    buildForm({ ticket_type: "upgrade", device_type: "PC_Office", pc_components_json: null, upgrade_selections_json: picks(2), ...overrides });
+  const noQuote = { quote_url: null, quote_checked_count: null };
   const freeQuote = () =>
     db.ticket.updateMany({ where: { store_location_id: storeId, status: { not: "cancelled" } }, data: { status: "cancelled" } });
 
-  it("refuses an Upgrade on a Rakitan PC without its quotation, and creates nothing", async () => {
+  it("refuses an Upgrade of two items or more without its quotation, and creates nothing", async () => {
     await freeQuote();
     const before = await db.ticket.count({ where: { store_location_id: storeId } });
-    expect(await createTicketAction(upgradeForm({ quote_url: null, quote_checked_count: null, build_photo_urls: null }))).toEqual({
-      error: expect.stringContaining("Upgrade Rakitan PC wajib dibuat dari quotation"),
+    expect(await createTicketAction(upgradeForm(noQuote))).toEqual({
+      error: expect.stringContaining("Upgrade Rakitan PC dengan 2 barang atau lebih wajib dibuat dari quotation"),
     });
     expect(await db.ticket.count({ where: { store_location_id: storeId } })).toBe(before);
   });
@@ -470,12 +485,28 @@ describe("createTicketAction — Upgrade on a Rakitan PC (2026-12-17)", () => {
     });
   });
 
+  it("opens a one-item Upgrade without a quotation, still photographed", async () => {
+    const one = { ...noQuote, upgrade_selections_json: picks(1) };
+    expect(await createTicketAction(upgradeForm({ ...one, build_photo_urls: ["https://r2.test/temp/u/a.jpg"] }))).toEqual({
+      error: expect.stringContaining("minimal 3 foto"),
+    });
+    expect(await createTicketAction(upgradeForm(one))).toMatchObject({ success: true });
+    const t = await db.ticket.findFirst({
+      where: { store_location_id: storeId },
+      orderBy: { created_at: "desc" },
+      select: { pc_build_detail: true, upgrade_details: { select: { upgrade_id: true } }, attachments: { select: { kind: true } } },
+    });
+    expect(t?.pc_build_detail).toBeNull();
+    expect(t?.upgrade_details).toEqual([{ upgrade_id: upgradeIds[0] }]);
+    expect(t?.attachments.filter((a) => a.kind === "build_photo")).toHaveLength(3);
+  });
+
   it("does not take a quotation on a laptop upgrade, and asks what an 'other' device is", async () => {
     await freeQuote();
     expect(await createTicketAction(upgradeForm({ device_type: "Laptop_Office" }))).toEqual({
       error: "Quotation rakitan hanya untuk tiket Rakit PC dan Upgrade Rakitan PC.",
     });
-    const plain = { quote_url: null, quote_checked_count: null, build_photo_urls: null, device_type: "Other_Device" };
+    const plain = { ...noQuote, build_photo_urls: null, device_type: "Other_Device" };
     expect(await createTicketAction(upgradeForm(plain))).toEqual({ error: "Tulis jenis perangkatnya, mis. PC AIO." });
     expect(await createTicketAction(upgradeForm({ ...plain, device_type_other: "  PC   AIO " }))).toMatchObject({ success: true });
     const t = await db.ticket.findFirst({

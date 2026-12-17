@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deviceTypeText, isBuildTicket } from "./build-ticket";
+import { deviceTypeText, isBuildTicket, needsQuotation } from "./build-ticket";
 import { attachmentLabelOf } from "@/components/tickets/proof";
 import { signedAfter } from "@/lib/session-token";
 
@@ -14,6 +14,16 @@ describe("isBuildTicket", () => {
     expect(isBuildTicket("upgrade", "Other_Device")).toBe(false);
     expect(isBuildTicket("service", "PC_Office")).toBe(false);
     expect(isBuildTicket("cleaning", "PC_Gaming")).toBe(false);
+  });
+});
+
+describe("needsQuotation", () => {
+  it("is every Rakit PC, and an Upgrade on a Rakitan PC of two items or more", () => {
+    expect(needsQuotation("pc_build", "PC_Office", 0)).toBe(true);
+    expect(needsQuotation("upgrade", "PC_Office", 1)).toBe(false);
+    expect(needsQuotation("upgrade", "PC_Gaming", 2)).toBe(true);
+    expect(needsQuotation("upgrade", "Laptop_Office", 3)).toBe(false);
+    expect(needsQuotation("service", "PC_Office", 5)).toBe(false);
   });
 });
 

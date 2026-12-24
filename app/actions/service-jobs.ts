@@ -5,7 +5,7 @@ import { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { requireSession } from "@/lib/session";
 import { accessFor } from "@/lib/access-server";
-import { readServiceJob } from "@/lib/service-jobs";
+import { readServiceJob, systemJobUse } from "@/lib/service-jobs";
 import { CatalogUnavailableError, getCatalogItem } from "@/lib/catalog/hns-data";
 import { NO_STOCK } from "@/lib/catalog/items";
 import { logActivity } from "@/lib/activity";
@@ -93,9 +93,12 @@ export async function deleteServiceJobAction(id: string) {
   if (!session) return NO_ACCESS;
   const job = await db.serviceJob.findUnique({
     where: { id },
-    select: { name: true, _count: { select: { charges: true } } },
+    select: { name: true, system_key: true, _count: { select: { charges: true } } },
   });
   if (!job) return { error: "Jasa tidak ditemukan." };
+  if (systemJobUse(job.system_key)) {
+    return { error: `"${job.name}" dipakai otomatis oleh sistem, jadi tidak bisa dihapus.` };
+  }
   if (job._count.charges > 0) {
     return {
       error: `"${job.name}" sudah dipakai ${job._count.charges}× di tagihan, jadi tidak bisa dihapus. Nonaktifkan saja lewat Ubah.`,

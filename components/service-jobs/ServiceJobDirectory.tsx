@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { deleteServiceJobAction } from "@/app/actions/service-jobs";
 import { DeleteEntryButton } from "@/components/app/DeleteEntryButton";
 import { formatRupiah } from "@/lib/charges";
+import { systemJobUse } from "@/lib/service-jobs";
 import { DataTable, type DataTableColumn } from "@/components/app/DataTable";
 import { EmptyState } from "@/components/app/EmptyState";
 import { PageHeader } from "@/components/app/PageHeader";
@@ -30,6 +31,7 @@ export default async function ServiceJobDirectory({ canManage, sort }: { canMana
       is_active: true,
       accurate_sku: true,
       accurate_name: true,
+      system_key: true,
       _count: { select: { charges: true } },
     },
   });
@@ -43,10 +45,16 @@ export default async function ServiceJobDirectory({ canManage, sort }: { canMana
     used: j._count.charges,
     accurate_sku: j.accurate_sku,
     accurate_name: j.accurate_name,
+    system_use: systemJobUse(j.system_key),
   }));
 
   const columns: DataTableColumn<ServiceJobRowData>[] = [
-    { key: "name", sortValue: (j) => j.name, header: "Jasa", mobile: "title", cell: (j) => <span className="font-semibold">{j.name}</span> },
+    { key: "name", sortValue: (j) => j.name, header: "Jasa", mobile: "title", cell: (j) => (
+        <span className="flex flex-col">
+          <span className="font-semibold">{j.name}</span>
+          {j.system_use && <span className="text-xs font-normal text-muted-foreground">{j.system_use}</span>}
+        </span>
+      ) },
     {
       key: "status", sortValue: (j) => j.is_active,
       header: "Status",
@@ -85,7 +93,7 @@ export default async function ServiceJobDirectory({ canManage, sort }: { canMana
                   name={j.name}
                   what="jasa"
                   onDelete={deleteServiceJobAction.bind(null, j.id)}
-                  blockedReason={j.used > 0 ? `Sudah dipakai ${j.used}× di tagihan — nonaktifkan lewat Ubah, jangan dihapus.` : null}
+                  blockedReason={j.system_use ? `${j.system_use}, jadi tidak bisa dihapus.` : j.used > 0 ? `Sudah dipakai ${j.used}× di tagihan — nonaktifkan lewat Ubah, jangan dihapus.` : null}
                 />
               </span>
             ),

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { db } from "@/lib/db";
+import { SYSTEM_JOBS } from "@/lib/service-jobs";
 import { ASSEMBLY_JOB_NAME } from "./assembly";
 import { ASSEMBLY_PRICE_BEFORE_START, FIRST_BUILD_BEFORE_START, isBuildTicket } from "./build-ticket";
 
@@ -28,7 +29,7 @@ export async function buildStartBlocker(ticket: {
       ticket_id: ticket.id,
       kind: "service_fee",
       unit_price: null,
-      OR: [{ service_job: { name: ASSEMBLY_JOB_NAME } }, { description: ASSEMBLY_JOB_NAME }],
+      OR: [{ service_job: { system_key: SYSTEM_JOBS.pcAssembly } }, { description: ASSEMBLY_JOB_NAME }],
     },
   });
   return unpriced > 0 ? ASSEMBLY_PRICE_BEFORE_START : null;

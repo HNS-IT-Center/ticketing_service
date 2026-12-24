@@ -1,8 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { labourJobFor, pcBuildLabourCharges, type LabourJob } from "./assembly";
 
-const rakit: LabourJob = { id: "j-rakit", name: "Jasa Rakit PC", points: 4, default_price: 150000, accurate_sku: "101048" };
-const os: LabourJob = { id: "j-os", name: "Install Ulang OS", points: 1, default_price: 100000, accurate_sku: null };
+const rakit: LabourJob = { id: "j-rakit", name: "Jasa Rakit PC", points: 4, default_price: 150000, accurate_sku: "101048", system_key: "pc_assembly" };
+const os: LabourJob = { id: "j-os", name: "Install Ulang OS", points: 1, default_price: 100000, accurate_sku: null, system_key: null };
 const jobs = [rakit, os];
 
 describe("labourJobFor", () => {
@@ -13,8 +13,9 @@ describe("labourJobFor", () => {
     expect(labourJobFor({ name: "Jasa Kirim", sku: null, quantity: 1, unitPrice: null }, jobs)).toBeNull();
   });
 
-  it("falls back to a job mapped to the assembly code under another name", () => {
-    const renamed = { ...rakit, name: "Rakit PC" };
+  it("finds the assembly job under another name and without its Accurate code", () => {
+    const renamed = { ...rakit, name: "Pasang Komputer", accurate_sku: null };
+    expect(labourJobFor({ name: "Apa Saja", sku: "101048", quantity: 1, unitPrice: null }, [os, renamed])).toBe(renamed);
     expect(labourJobFor({ name: "JASA RAKIT PC", sku: null, quantity: 1, unitPrice: null }, [renamed])).toBe(renamed);
   });
 });

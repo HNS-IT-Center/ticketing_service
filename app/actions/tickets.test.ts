@@ -643,6 +643,24 @@ describe("createTicketAction — the check fee goes on the bill", () => {
     });
   });
 
+  it("stays linked when the job was renamed and deactivated", async () => {
+    const before = await db.serviceJob.findUniqueOrThrow({
+      where: { system_key: "check_fee" },
+      select: { id: true, name: true, points: true, is_active: true },
+    });
+    await db.serviceJob.update({ where: { id: before.id }, data: { name: "Cek Unit (uji)", points: 2, is_active: false } });
+    try {
+      expect(await createTicketAction(serviceForm({ device_sn: "SN-FEE-2", is_overnight_check: "1" }))).toMatchObject({ success: true });
+    } finally {
+      await db.serviceJob.update({ where: { id: before.id }, data: { name: before.name, points: before.points, is_active: before.is_active } });
+    }
+    const [line] = await db.ticketCharge.findMany({
+      where: { ticket: { store_location_id: storeId, device_sn: "SN-FEE-2" } },
+      select: { description: true, service_job_id: true, job_points: true, unit_price: true },
+    });
+    expect(line).toEqual({ description: "Cek Unit (uji)", service_job_id: before.id, job_points: 2, unit_price: 50000 });
+  });
+
   it("adds nothing when no fee was recorded", async () => {
     expect(await createTicketAction(serviceForm({ device_sn: "SN-FEE-0" }))).toMatchObject({ success: true });
     expect(await chargesOf("SN-FEE-0")).toEqual([]);

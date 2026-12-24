@@ -8,6 +8,7 @@ import { billHoldsParts, formatRupiah } from "@/lib/charges";
 import { ticketPartyName } from "@/lib/ticket-party";
 import { buildInvoice, invoiceDate, invoiceFormat, printedAt } from "@/lib/invoice";
 import { CHECK_FEE_JOB_NAME } from "@/lib/check-fee";
+import { SYSTEM_JOBS } from "@/lib/service-jobs";
 import PrintButton from "./PrintButton";
 
 export const metadata = { title: "Faktur Service — HNS IT Center" };
@@ -63,19 +64,24 @@ export default async function InvoicePage({
   });
   if (!ticket || !billHoldsParts(ticket.ticket_type)) notFound();
 
-  const [rows, firstDone] = await Promise.all([
+  const [rows, firstDone, checkFeeLines] = await Promise.all([
     loadTicketCharges(ticket.id, false),
     db.ticketStatusLog.findFirst({
       where: { ticket_id: ticket.id, new_status: "done" },
       orderBy: { created_at: "asc" },
       select: { created_at: true },
     }),
+    db.ticketCharge.count({
+      where: {
+        ticket_id: ticket.id,
+        kind: "service_fee",
+        OR: [{ service_job: { system_key: SYSTEM_JOBS.checkFee } }, { description: CHECK_FEE_JOB_NAME }],
+      },
+    }),
   ]);
   const invoice = buildInvoice(rows);
   // Since 2026-11-08 the fee is put on the bill at intake; older tickets only recorded it.
-  const feeNotBilled =
-    ticket.checking_fee !== null &&
-    !rows.some((r) => r.kind === "service_fee" && (r.service_job?.name ?? r.description) === CHECK_FEE_JOB_NAME);
+  const feeNotBilled = ticket.checking_fee !== null && checkFeeLines === 0;
   const customer = ticketPartyName(ticket) ?? "—";
   const phone = ticket.customer_phone || (ticket.is_for_self ? ticket.user?.phone_number : null) || null;
   const struk = format === "struk";

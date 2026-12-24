@@ -5,6 +5,21 @@
 
 import { parseRupiah } from "@/lib/charges";
 
+/**
+ * The jobs the app puts on a bill itself, by `ServiceJob.system_key`: the check
+ * fee of a service ticket and the assembly of a PC. The key outlives a rename,
+ * and an automatic line links to its job even while the job is deactivated —
+ * that only hides it from the picker.
+ */
+export const SYSTEM_JOBS = { checkFee: "check_fee", pcAssembly: "pc_assembly" } as const;
+
+/** What a system job is used for, for the Daftar Jasa page; null for any other job. */
+export function systemJobUse(key: string | null | undefined): string | null {
+  if (key === SYSTEM_JOBS.checkFee) return "Otomatis untuk biaya cek tiket service";
+  if (key === SYSTEM_JOBS.pcAssembly) return "Otomatis untuk Rakit PC";
+  return null;
+}
+
 export const MAX_JOB_POINTS = 100;
 export const MAX_JOB_NAME = 120;
 

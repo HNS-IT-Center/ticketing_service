@@ -39,6 +39,8 @@ export type ServiceJobRowData = {
   /** The Accurate service item the cashier enters for it. */
   accurate_sku: string | null;
   accurate_name: string | null;
+  /** What the app uses it for by itself (SYSTEM_JOBS); null for an ordinary job. */
+  system_use: string | null;
 };
 
 /** Sends the picked Accurate item to an action, refreshing on success. */

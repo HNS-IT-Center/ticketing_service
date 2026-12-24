@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { SYSTEM_JOBS } from "@/lib/service-jobs";
 
 /**
  * A PC build's labour on its bill — the assembly fee is the technician's job
@@ -8,7 +9,7 @@ import type { Prisma } from "@prisma/client";
  * writes what this returns.
  */
 
-/** The Daftar Jasa job for building a PC, seeded by the migration that added this. */
+/** The name an assembly line carries when the Daftar Jasa has no assembly job. */
 export const ASSEMBLY_JOB_NAME = "Jasa Rakit PC";
 /** Accurate's service item "JASA RAKIT PC", which the e-commerce quotation bills the assembly as. */
 export const ASSEMBLY_JOB_SKU = "101048";
@@ -19,6 +20,7 @@ export type LabourJob = {
   points: number;
   default_price: number | null;
   accurate_sku: string | null;
+  system_key: string | null;
 };
 
 export type LabourLine = { name: string; sku: string | null; quantity: number; unitPrice: number | null };
@@ -26,16 +28,18 @@ export type LabourLine = { name: string; sku: string | null; quantity: number; u
 const fold = (s: string | null | undefined) => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const isAssembly = (s: string) => fold(s).includes("rakit");
 
-/** The active job a quotation's service line is: its Accurate code, else its name, else "Jasa Rakit PC" for an assembly line. */
+/** The assembly job by its fixed key, whatever it is called now. */
+const assemblyJobOf = (jobs: LabourJob[]) => jobs.find((j) => j.system_key === SYSTEM_JOBS.pcAssembly) ?? null;
+
+/** The job a quotation's service line is: its Accurate code, else its name, else the assembly job for an assembly line. */
 export function labourJobFor(line: LabourLine, jobs: LabourJob[]): LabourJob | null {
   const sku = fold(line.sku);
+  const assembly = assemblyJobOf(jobs);
+  if (assembly && sku === ASSEMBLY_JOB_SKU) return assembly;
   return (
     (sku ? jobs.find((j) => fold(j.accurate_sku) === sku) : undefined) ??
     jobs.find((j) => fold(j.name) === fold(line.name)) ??
-    (isAssembly(line.name)
-      ? (jobs.find((j) => fold(j.name) === fold(ASSEMBLY_JOB_NAME)) ?? jobs.find((j) => fold(j.accurate_sku) === ASSEMBLY_JOB_SKU))
-      : undefined) ??
-    null
+    (isAssembly(line.name) ? assembly : null)
   );
 }
 
@@ -49,7 +53,7 @@ export function labourJobFor(line: LabourLine, jobs: LabourJob[]): LabourJob | n
  *   the step out — still records the job, with no price: the work was done,
  *   and what was charged for it is for whoever sets prices to fill in.
  *
- * `jobs` is the active Daftar Jasa. Without a matching job the line keeps its
+ * `jobs` is the active Daftar Jasa, plus the assembly job even when inactive. Without a matching job the line keeps its
  * own name and price and earns no target points.
  */
 export function pcBuildLabourCharges(
@@ -58,8 +62,7 @@ export function pcBuildLabourCharges(
   jobs: LabourJob[],
   createdById: string,
 ): Prisma.TicketChargeUncheckedCreateInput[] {
-  const assemblyJob =
-    jobs.find((j) => fold(j.name) === fold(ASSEMBLY_JOB_NAME)) ?? jobs.find((j) => fold(j.accurate_sku) === ASSEMBLY_JOB_SKU) ?? null;
+  const assemblyJob = assemblyJobOf(jobs);
   const line = (job: LabourJob | null, name: string, quantity: number, unitPrice: number | null) => ({
     ticket_id: ticketId,
     kind: "service_fee" as const,

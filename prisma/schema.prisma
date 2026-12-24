@@ -1254,6 +1254,11 @@ model ServiceJob {
   points        Int      @default(0)
   is_active     Boolean  @default(true)
 
+  // Set on the jobs the app puts on a bill itself (lib/service-jobs.ts
+  // SYSTEM_JOBS). Found by this and never by name, so renaming or deactivating
+  // one does not leave later lines unlinked.
+  system_key    String?  @unique
+
   // The Accurate service item the cashier enters for this job, e.g. 100688
   // "JASA SERVICE". Printed on the invoice beside the line, so the cashier
   // types a code instead of searching Accurate. A snapshot of the catalogue,

@@ -23,7 +23,8 @@ import { readApiQuote } from "@/lib/pc-build-quote/api-quote";
 import { pcBuildLabourCharges } from "@/lib/pc-build-quote/assembly";
 import { buildIndexes, parseQuoteRef, readExcluded, type EcommerceQuote } from "@/lib/ecommerce/quote-contract";
 import { notifyNewTicket } from "@/lib/new-ticket-notify";
-import { CHECK_FEE_JOB_NAME, checkFeeCharge } from "@/lib/check-fee";
+import { checkFeeCharge } from "@/lib/check-fee";
+import { SYSTEM_JOBS } from "@/lib/service-jobs";
 import { CatalogUnavailableError, getCatalogItem } from "@/lib/catalog/hns-data";
 import { NO_STOCK } from "@/lib/catalog/items";
 import type { CatalogItem } from "@/lib/catalog/items";
@@ -138,15 +139,15 @@ async function writeQuoteBuild(
   if (componentRows.length > 0) await db.ticketPcBuildComponent.createMany({ data: componentRows });
 }
 
-/** The labour lines for the bill (lib/pc-build-quote/assembly), from the active Daftar Jasa. */
+/** The labour lines for the bill (lib/pc-build-quote/assembly), from the active Daftar Jasa and the assembly job. */
 async function writeLabour(
   ticketId: string,
   serviceLines: ReturnType<typeof quoteServiceLines> | null,
   createdById: string,
 ): Promise<void> {
   const jobs = await db.serviceJob.findMany({
-    where: { is_active: true },
-    select: { id: true, name: true, points: true, default_price: true, accurate_sku: true },
+    where: { OR: [{ is_active: true }, { system_key: SYSTEM_JOBS.pcAssembly }] },
+    select: { id: true, name: true, points: true, default_price: true, accurate_sku: true, system_key: true },
   });
   const labour = pcBuildLabourCharges(ticketId, serviceLines, jobs, createdById);
   if (labour.length > 0) await db.ticketCharge.createMany({ data: labour });
@@ -585,9 +586,9 @@ export async function createTicketAction(formData: FormData) {
     case "service": {
       followUps.push(db.ticketServiceDetail.create({ data: { ticket_id: ticket.id } }));
       const job = checking_fee
-        ? await db.serviceJob.findFirst({
-            where: { name: CHECK_FEE_JOB_NAME },
-            select: { id: true, name: true, points: true, is_active: true },
+        ? await db.serviceJob.findUnique({
+            where: { system_key: SYSTEM_JOBS.checkFee },
+            select: { id: true, name: true, points: true },
           })
         : null;
       const feeLine = checkFeeCharge(ticket.id, checking_fee, job, session.userId);

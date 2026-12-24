@@ -37,13 +37,13 @@ Memetakan baris ke jasa berpoin 0 menurunkan `untypedJobs`, tetapi tidak menamba
 
 ### Waktu penarikan
 
-`final: true` berarti bulannya sudah lewat, bukan angkanya terkunci. Tagihan tiket Desember masih bisa dilengkapi di Januari. Saran: HRIS menarik lagi beberapa hari setelah tanggal 1, sebelum KPI disahkan.
+`final: true` berarti bulannya sudah lewat, bukan angkanya terkunci. Tagihan tiket Desember masih bisa dilengkapi di Januari. Karena itu HRIS menarik ulang dan mengunci tanggal 5.
 
 ## 3a. Bintang 1–5 dari customer
 
 **Alur.** Setelah unit diserahkan, halaman publik tiket menampilkan bintang 1–5 dan komentar opsional. Tautannya dikirim lewat WhatsApp, seperti pesan "siap diambil" sekarang.
 
-**Sumber data.** Tabel baru: tiket, teknisi saat dinilai, bintang, komentar, waktu. Satu tiket satu penilaian. Dihitung di bulan penilaian masuk, jadi bulan lama tidak berubah.
+**Sumber data.** Tabel baru: tiket, teknisi saat dinilai, bintang, komentar, waktu. Satu tiket satu penilaian. Dihitung di bulan **tiketnya selesai**, bukan bulan penilaian masuk. Dengan begitu `rating.count` ÷ `ticketsFinished` tidak pernah lebih dari 100%. Penilaian yang masuk setelah KPI dikunci tanggal 5 tidak lagi mengubah nilai bulan itu.
 
 **Field baru:** `rating: { count, average }`. `average` bernilai `null` bila belum ada penilaian, bukan 0. Komentar tidak dikirim ke HRIS.
 
@@ -53,7 +53,8 @@ Memetakan baris ke jasa berpoin 0 menurunkan `untypedJobs`, tetapi tidak menamba
 - Klaim stok toko tidak punya customer, jadi tidak dinilai.
 - Bintang bisa menilai harga atau antrean, bukan teknisinya. Pertanyaannya harus jelas tentang hasil servis.
 - Jumlah penilaian kemungkinan sedikit di awal. HRIS perlu batas minimal, misalnya 5 per bulan.
-- "Penilaian customer" dan "Kepuasan customer" akan memakai angka yang sama, sehingga satu hal dinilai dua kali. HR perlu memutuskan bedanya.
+- Pembagi "Penilaian customer" hanya boleh berisi tiket yang bisa dinilai. `quality.ticketsFinished` karena itu tidak memuat klaim stok toko dan tiket tanpa customer.
+- Tiket yang selesai di akhir bulan belum tentu sudah diambil, jadi waktu menilainya pendek sebelum dikunci.
 
 ## 3b. Kesalahan kerja: tiket gagal dan servis ulang
 
@@ -77,11 +78,17 @@ Memetakan baris ke jasa berpoin 0 menurunkan `untypedJobs`, tetapi tidak menamba
 
 Field lama tidak diubah. Response tetap tanpa nama, customer, kode tiket, atau harga per baris. Tahap ini perlu migrasi database, yang dijalankan di VPS sebelum kodenya dirilis.
 
-## Keputusan yang dibutuhkan
+## Keputusan owner, 24 Desember 2026
 
-1. Poin untuk jasa yang masih 0.
-2. Target poin per bulan: satu bawaan, atau ada yang khusus.
-3. Setuju langkah A?
-4. Poin baris Desember yang sudah ada ikut diperbarui?
-5. Nomor seri boleh diwajibkan di tiket service?
-6. Siapa yang menandai servis ulang: Koordinator atau Head Teknisi?
+1. HRIS menarik pertama kali 1 Januari 2027 (sementara), menarik ulang dan mengunci KPI tanggal 5. Tagihan Desember dilengkapi sebelum tanggal 5.
+2. Perbaikan biaya cek dirilis dan baris Desember ditautkan ulang. November tidak diubah.
+3. Penilaian customer = `rating.count` ÷ `quality.ticketsFinished`. Kepuasan customer = `rating.average` ÷ 5.
+4. Nomor seri wajib di tiket service. Servis ulang dihitung sesudahnya.
+5. HRIS belum perlu menyimpan `meta.generatedAt`.
+6. Target poin tetap diisi sebelum 1 Januari 2027.
+
+## Yang masih terbuka
+
+1. Poin untuk jasa yang masih 0, dan apakah baris Desember ikut diperbarui.
+2. Angka target poin: satu bawaan, atau ada yang khusus.
+3. Siapa yang menandai servis ulang: Koordinator atau Head Teknisi.

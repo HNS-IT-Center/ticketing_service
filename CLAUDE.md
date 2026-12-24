@@ -1350,6 +1350,14 @@ Branch `feat/foto-rakitan-upgrade` (from `main` `41fb2fc`). ✅ Migration `20261
 
 **Known limits:** old tickets' first-build photo (which was the finished build) now reads "Sebelum dirakit"; the e-commerce "Dokumentasi Rakitan" page may hardcode labels by group key; the "Sudah dirakit" marker (EC5) now also marks quotations used by an upgrade; "Tautkan quotation" (EC3) still covers `pc_build` only.
 
+### SPRINT 2026-12-24 — KPI for HRIS
+Plan and open decisions: `docs/plan-kpi-hris.md`. ⛔ Migration `20261224090000_service_job_system_key` — run `scripts/vps-20261224090000_service_job_system_key.sql` on the VPS **before** `main`.
+
+| # | Task | Status | Notes |
+|---|------|--------|-------|
+| KP1 | **Automatic labour lines find their job by key** | ✅ committed on `fix/tautan-jasa-otomatis`, not pushed; VPS SQL done 2026-12-24 | `notes.untypedJobs` > 0 was read as technicians typing jobs; the form has not allowed that since W4-J. New unlinked lines come only from the app itself: the check fee and the PC assembly looked their job up **by name**, so a rename or deactivation broke every later line. `ServiceJob.system_key` (`check_fee`, `pc_assembly`; `SYSTEM_JOBS` in `lib/service-jobs.ts`) is used instead, an inactive job still links, and a system job cannot be deleted. Also moved to the key: the price-before-Start-Work guard and the invoice's unbilled-fee notice. Existing unlinked lines are **not** touched. Quotation service lines matching no job stay unlinked |
+| KP2 | **Point target and job points** | ⬜ owner | Waiting for the output of `scripts/cek-kpi-teknisi.sql` (read only) from production. Needed before 2027-01-01 |
+
 ## 📋 BACKLOG — what is likely to come next
 
 Ordered roughly by how much is already decided.

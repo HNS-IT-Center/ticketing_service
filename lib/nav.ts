@@ -143,6 +143,7 @@ const GROUPS: Group[] = [
       { label: "Performance", icon: "trending", href: "/admin/performance", rule: { cap: "page_performance" } },
       { label: "Target Teknisi", icon: "target", href: "/admin/reports/technicians", rule: { cap: "page_tech_targets" } },
       { label: "Kinerja Teknisi Toko", icon: "trending", href: "/toko/teknisi", rule: { cap: "page_toko_performance", roles: ["StoreSupervisor"] } },
+      { label: "Angka KPI Saya", icon: "target", href: "/technician/kpi", rule: { roles: ["Technician"] } },
       {
         label: "Leaderboard",
         icon: "trophy",
@@ -192,7 +193,7 @@ const GROUPS: Group[] = [
     key: "settings",
     // Accounts and what each role may do: one page, two tabs (owner, 2026-11-12).
     entries: [
-      { label: "Pengguna & Akses", icon: "users", href: "/admin/users", also: ["/admin/settings/access", "/admin/settings/api-clients"], rule: { cap: "manage_users" } },
+      { label: "Pengguna & Akses", icon: "users", href: "/admin/users", also: ["/admin/settings/access", "/admin/settings/api-clients", "/admin/settings/hris"], rule: { cap: "manage_users" } },
     ],
   },
 ];

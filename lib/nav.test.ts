@@ -28,6 +28,7 @@ describe("navFor — the defaults keep each role's menu", () => {
       "/technician/dashboard",
       "/technician/tickets",
       "/technician/tickets/create",
+      "/technician/kpi",
       "/technician/leaderboard",
     ]);
   });

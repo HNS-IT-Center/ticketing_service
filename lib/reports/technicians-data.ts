@@ -2,14 +2,44 @@ import "server-only";
 import { db } from "@/lib/db";
 import { monthRange } from "./parts";
 import type { TargetLine, TechnicianRef } from "./technicians";
+import { loadFreeze } from "@/lib/hris/freeze-server";
 import type { TicketType } from "@prisma/client";
 
 const BILLED_TYPES: TicketType[] = ["service", "pc_build"];
 /** Their bill holds add-ons only (owner, 2026-11-20): counted when one was billed, so a plain cleaning moves no figure. */
 const ADD_ON_TYPES: TicketType[] = ["cleaning", "upgrade"];
 
+type TargetData = { technicians: TechnicianRef[]; doneTickets: { ticketId: string; technicianId: string }[]; lines: TargetLine[] };
+
 /**
- * A month of service work, ready for summarizeTargets.
+ * A month of service work, ready for summarizeTargets: a locked month as it
+ * was locked (lib/hris/freeze-server.ts), any other from the database as it is
+ * now.
+ */
+export async function loadTargetData(
+  month: string,
+  storeId: string | null,
+  /** Only this technician's work — the dashboard's own-progress card. */
+  technicianId: string | null = null
+): Promise<TargetData | null> {
+  const frozen = await loadFreeze(month);
+  if (!frozen) return loadTargetSource(month, storeId, technicianId);
+  const { technicians, doneTickets, lines } = frozen.data;
+  const tickets = doneTickets.filter((t) => (!storeId || t.storeId === storeId) && (!technicianId || t.technicianId === technicianId));
+  const ids = new Set(tickets.map((t) => t.ticketId));
+  const workers = new Set(tickets.map((t) => t.technicianId));
+  return {
+    // As live: the store's own technicians, plus whoever did work there.
+    technicians: technicians
+      .filter((t) => workers.has(t.id) || ((!storeId || t.storeIds.includes(storeId)) && (!technicianId || t.id === technicianId)))
+      .map(({ id, name }) => ({ id, name })),
+    doneTickets: tickets,
+    lines: lines.filter((l) => ids.has(l.ticketId)),
+  };
+}
+
+/**
+ * The month from the database.
  *
  * Service tickets and PC builds — the tickets that carry a bill
  * (`billKindsFor`); a PC build's bill is its assembly fee, the technician's
@@ -28,12 +58,15 @@ const ADD_ON_TYPES: TicketType[] = ["cleaning", "upgrade"];
  * a month with no work shows as a zero rather than as an absence — plus anyone
  * who did work in the month and has since been deactivated or moved.
  */
-export async function loadTargetData(
+export async function loadTargetSource(
   month: string,
-  storeId: string | null,
-  /** Only this technician's work — the dashboard's own-progress card. */
+  storeId: string | null = null,
   technicianId: string | null = null
-): Promise<{ technicians: TechnicianRef[]; doneTickets: { ticketId: string; technicianId: string }[]; lines: TargetLine[] } | null> {
+): Promise<{
+  technicians: (TechnicianRef & { storeIds: string[] })[];
+  doneTickets: { ticketId: string; technicianId: string; storeId: string | null }[];
+  lines: TargetLine[];
+} | null> {
   const range = monthRange(month);
   if (!range) return null;
   const ticketFilter = {
@@ -68,7 +101,8 @@ export async function loadTargetData(
           select: {
             id: true,
             points_excluded_at: true,
-            technician: { select: { id: true, name: true } },
+            store_location_id: true,
+            technician: { select: { id: true, name: true, store_assignments: { select: { store_id: true } } } },
             charges: {
               where: { kind: "service_fee" },
               select: { service_job_id: true, description: true, quantity: true, unit_price: true, job_points: true },
@@ -82,18 +116,23 @@ export async function loadTargetData(
         ...(storeId ? { store_assignments: { some: { store_id: storeId } } } : {}),
         ...(technicianId ? { id: technicianId } : {}),
       },
-      select: { id: true, name: true },
+      select: { id: true, name: true, store_assignments: { select: { store_id: true } } },
       orderBy: { name: "asc" },
     }),
   ]);
 
-  const technicians = new Map(staff.map((s) => [s.id, s]));
-  const doneTickets: { ticketId: string; technicianId: string }[] = [];
+  const ref = (u: { id: string; name: string; store_assignments: { store_id: string }[] }) => ({
+    id: u.id,
+    name: u.name,
+    storeIds: u.store_assignments.map((s) => s.store_id),
+  });
+  const technicians = new Map(staff.map((s) => [s.id, ref(s)]));
+  const doneTickets: { ticketId: string; technicianId: string; storeId: string | null }[] = [];
   const lines: TargetLine[] = [];
   for (const t of tickets) {
     if (!t.technician) continue;
-    technicians.set(t.technician.id, t.technician);
-    doneTickets.push({ ticketId: t.id, technicianId: t.technician.id });
+    technicians.set(t.technician.id, ref(t.technician));
+    doneTickets.push({ ticketId: t.id, technicianId: t.technician.id, storeId: t.store_location_id });
     for (const c of t.charges) {
       lines.push({
         ticketId: t.id,

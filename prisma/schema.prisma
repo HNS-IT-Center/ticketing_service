@@ -119,6 +119,7 @@ enum NotificationType {
   needs_assignment // A new ticket has no technician yet; sent to the store's coordinators
   schedule    // Libur tetap: days off saved, a fixed replacement named, today's cover (no ticket)
   announcement // A release note for everyone (Announcement, no ticket); reference_id = Announcement.id
+  kpi_check   // Last month's KPI figures are open for correction (no ticket); reference_id = "YYYY-MM"
 }
 
 enum CleaningPackage {
@@ -294,6 +295,7 @@ model User {
   store_assignments  TechnicianStoreAssignment[]
   supervised_stores  StoreSupervisorAssignment[]
   leaves             TechnicianLeave[]
+  hris_days                  HrisScheduleDay[]
   overridden_shifts  ShiftOverride[]       @relation("OriginalShift")
   overriding_shifts  ShiftOverride[]       @relation("OverrideShift")
   day_off_rule       TechnicianDayOffRule? @relation("DayOffRuleOf")
@@ -730,6 +732,46 @@ model TechnicianLeave {
   created_at    DateTime @default(now())
 
   @@unique([technician_id, date])
+}
+
+/// One technician's day in the HRIS schedule (owner, 2026-12-26: leave comes
+/// from HRIS). A stored copy, so targets still work while HRIS is down. Only
+/// what the target needs: HRIS also says whether an absence is leave, sickness
+/// or permission, and that is not kept.
+model HrisScheduleDay {
+  technician_id String
+  technician    User     @relation(fields: [technician_id], references: [id], onDelete: Cascade)
+  date          DateTime @db.Date
+  /// work | off | absent | exited | not_joined (lib/hris/schedule.ts)
+  kind          String   @db.VarChar(16)
+
+  @@id([technician_id, date])
+}
+
+/// The state of that copy: one row, id "schedule".
+model HrisScheduleSync {
+  id              String    @id @db.VarChar(16)
+  last_attempt_at DateTime?
+  last_success_at DateTime?
+  last_error      String?   @db.Text
+  /// The first month ("YYYY-MM") whose targets use HRIS leave; null = this app's own leave.
+  use_from_month  String?   @db.VarChar(7)
+}
+
+/// A month's KPI inputs as they stood when it was locked (end of the 4th of the
+/// next month). The target report, the technician's own page and the KPI API all
+/// read a locked month from here (lib/hris/freeze-server.ts).
+model KpiMonthFreeze {
+  month     String   @id @db.VarChar(7)
+  frozen_at DateTime @default(now())
+  data      Json
+}
+
+/// A scheduled job that must happen once. The key is the lock: whoever inserts
+/// it does the work, in the same transaction.
+model JobRun {
+  key    String   @id @db.VarChar(100)
+  ran_at DateTime @default(now())
 }
 
 /// Libur tetap (2026-11-19): who covers a technician on their weekly days off,

@@ -199,7 +199,9 @@ export default function NotificationBell({ role }: { role: string }) {
               </div>
             ) : (
               notifications.slice(0, 10).map((n) => {
-                const ticketLink = n.ticket_id
+                const ticketLink = n.type === "kpi_check"
+                  ? `/technician/kpi?month=${n.reference_id ?? ""}`
+                  : n.ticket_id
                   ? ticketHrefForPortal(role as Portal, n.ticket_id)
                   : role === "technician"
                     ? "/technician/dashboard"
@@ -230,6 +232,8 @@ export default function NotificationBell({ role }: { role: string }) {
                 const notifLabel =
                   n.type === "schedule"
                     ? "🗓️ Jadwal libur"
+                    : n.type === "kpi_check"
+                    ? "🎯 Cek angka KPI"
                     : n.type === "message"
                     ? "💬 New message on your ticket"
                     : n.type === "assigned"

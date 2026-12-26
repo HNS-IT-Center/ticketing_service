@@ -87,6 +87,17 @@ Field lama tidak diubah. Response tetap tanpa nama, customer, kode tiket, atau h
 5. HRIS belum perlu menyimpan `meta.generatedAt`.
 6. Target poin tetap diisi sebelum 1 Januari 2027.
 
+## Keputusan owner, 26 Desember 2026
+
+Dibuat di branch `feat/kpi-jadwal-hris`, belum dirilis.
+
+1. **Cuti dari HRIS mulai KPI Januari 2027**, Februari sebagai cadangan. Setelah token dipasang, jadwal ditarik tiap jam dan bedanya tampil di Pengguna & Akses → Jadwal HRIS. Target baru memakai HRIS setelah Admin memilih bulan mulainya di halaman itu.
+2. **Rumus bersama:** cuti, sakit dan izin mengurangi target. Libur mingguan, libur dari HRD dan hari libur nasional tidak. Setengah hari dihitung masuk. Yang masuk atau keluar di tengah bulan mendapat target sesuai porsi hari kalender ia bekerja.
+3. **Kuncian:** mulai KPI Januari, angka bulan lalu dikunci di akhir tanggal 4. Koreksi diminta paling lambat pukul 18.00. Kuncian tidak bisa dibuka lagi.
+4. **Teknisi** melihat bulan ini dan bulan lalu beserta tiketnya di Angka KPI Saya. Pengingat dikirim tanggal 1 dan 3 pukul 08.00.
+
+HRIS hanya memberi data 31 hari ke belakang. Token harus terpasang sebelum akhir Januari supaya data Januari lengkap.
+
 ## Yang masih terbuka
 
 1. Angka target poin: ditunda (owner, 26 Desember 2026), karena penentuan KPI masih bisa berubah. Selama target kosong, HRIS tidak menghitung baris ini 0; atasan yang mengisinya.

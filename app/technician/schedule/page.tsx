@@ -1,10 +1,13 @@
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/session";
 import ScheduleManager from "./ScheduleManager";
-import { ShieldAlert } from "lucide-react";
+import { Info, ShieldAlert } from "lucide-react";
 import { PageHeader } from "@/components/app/PageHeader";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { loadDayOffMembers, scheduleScopeFor, technicianWhere } from "@/lib/day-off-server";
+import { requestNow } from "@/lib/clock";
+import { currentMonth } from "@/lib/reports/parts";
+import { usesHrisLeave } from "@/lib/hris/schedule-sync";
 import { DayOffBoard } from "@/components/schedule/DayOffBoard";
 
 export const metadata = { title: "Schedule Manager — HNS IT Center" };
@@ -28,7 +31,8 @@ export default async function SchedulePage() {
     );
   }
 
-  const [members, technicians] = await Promise.all([
+  const [fromHris, members, technicians] = await Promise.all([
+    usesHrisLeave(currentMonth(requestNow())),
     loadDayOffMembers(scope.storeIds),
     db.user.findMany({
       where: technicianWhere(scope.storeIds),
@@ -46,6 +50,12 @@ export default async function SchedulePage() {
         title="Team Schedule Manager"
         description="Libur tetap dan pengganti, cuti, dan tukar shift untuk tim di toko kamu."
       />
+      {fromHris && (
+        <Alert>
+          <Info aria-hidden="true" />
+          <AlertDescription>Target bulan ini memakai cuti dari HRIS. Cuti yang dicatat di sini hanya untuk jadwal dan tidak mengurangi target.</AlertDescription>
+        </Alert>
+      )}
       <DayOffBoard members={members} canEdit />
       <ScheduleManager technicians={technicians} />
     </div>

@@ -1,15 +1,16 @@
 import { requirePage } from "@/lib/page-access";
 import { urlSort } from "@/lib/table-sort";
-import { Target, AlertTriangle } from "lucide-react";
+import { Target, AlertTriangle, Lock } from "lucide-react";
 import { db } from "@/lib/db";
 import { formatRupiah, formatRupiahCompact } from "@/lib/charges";
 import { summarizeTargets, type JobCount, type TechnicianTarget } from "@/lib/reports/technicians";
 import { loadTargetData } from "@/lib/reports/technicians-data";
 import { resolveReportMonth } from "@/lib/reports/parts-data";
 import { monthLabel } from "@/lib/reports/parts";
-import { DEFAULT_SCOPE, defaultTarget, progress, scaleTarget, targetFor } from "@/lib/reports/targets";
+import { DEFAULT_SCOPE, defaultTarget, progress, scaleTarget, targetCutNote, targetFor } from "@/lib/reports/targets";
 import { loadLeaveFactors } from "@/lib/day-off-server";
 import { loadTargetRows } from "@/lib/reports/targets-data";
+import { loadFreeze } from "@/lib/hris/freeze-server";
 import ProgressBar from "@/components/targets/ProgressBar";
 import { DataTable, type DataTableColumn } from "@/components/app/DataTable";
 import { FilterBar, FilterBarField } from "@/components/app/FilterBar";
@@ -30,9 +31,12 @@ export default async function TechnicianTargetPage({
 }) {
   const session = await requirePage("page_tech_targets");
   // Seeing the targets and setting them are two settings (edit_targets, 2026-11-18).
-  const canEdit = (await accessFor(session.userId)).can("edit_targets");
+  const mayEdit = (await accessFor(session.userId)).can("edit_targets");
   const params = await searchParams;
   const month = resolveReportMonth(params.month);
+  // A locked month keeps the targets it was judged by.
+  const frozen = await loadFreeze(month);
+  const canEdit = mayEdit && !frozen;
   const storeId = params.store || null;
 
   const [stores, data, targetRows] = await Promise.all([
@@ -48,8 +52,8 @@ export default async function TechnicianTargetPage({
   const leave = await loadLeaveFactors(summary.rows.map((r) => r.technician.id), month);
   const targetOf = (id: string) => scaleTarget(targetFor(targetRows, id, month), leave.get(id));
   const leaveNote = (id: string) => {
-    const n = targetOf(id).leaveDays;
-    return n > 0 ? ` · −${n} hari cuti` : "";
+    const note = targetCutNote(targetOf(id));
+    return note ? ` · −${note}` : "";
   };
   const monthText = monthLabel(month);
 
@@ -206,6 +210,16 @@ export default async function TechnicianTargetPage({
           </FilterBarField>
         </div>
       </FilterBar>
+
+      {frozen && (
+        <Alert>
+          <Lock aria-hidden="true" />
+          <AlertDescription>
+            {monthText} dikunci {frozen.frozenAt.toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" })}. Angka dan
+            targetnya tidak berubah lagi, walaupun tiketnya diubah.
+          </AlertDescription>
+        </Alert>
+      )}
 
       <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-start sm:justify-between md:p-5">
         <div className="flex min-w-0 flex-col gap-1">

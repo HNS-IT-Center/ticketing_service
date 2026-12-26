@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { KeyRound, ShieldCheck, Users } from "lucide-react";
+import { CalendarDays, KeyRound, ShieldCheck, Users } from "lucide-react";
 import { PageHeader } from "@/components/app/PageHeader";
 import { cn } from "@/lib/utils";
 
@@ -7,6 +7,7 @@ const TABS = [
   { key: "akun", label: "Akun", href: "/admin/users", icon: Users },
   { key: "role", label: "Role & Izin", href: "/admin/settings/access", icon: ShieldCheck },
   { key: "api", label: "Integrasi API", href: "/admin/settings/api-clients", icon: KeyRound },
+  { key: "hris", label: "Jadwal HRIS", href: "/admin/settings/hris", icon: CalendarDays },
 ] as const;
 
 /**
@@ -23,7 +24,7 @@ export function UsersAccessHeader({
   active: (typeof TABS)[number]["key"];
   description?: React.ReactNode;
   actions?: React.ReactNode;
-  /** "Role & Izin" and "Integrasi API": Owner and Administrator (2026-11-27, 2026-12-14). */
+  /** "Role & Izin", "Integrasi API" and "Jadwal HRIS": Owner and Administrator (2026-11-27, 2026-12-14). */
   showRoles?: boolean;
 }) {
   const tabs = showRoles ? TABS : TABS.filter((t) => t.key === "akun");

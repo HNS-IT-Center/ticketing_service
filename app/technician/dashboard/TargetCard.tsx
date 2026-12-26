@@ -1,10 +1,11 @@
+import Link from "next/link";
 import { Target } from "lucide-react";
 import { formatRupiah, formatRupiahCompact } from "@/lib/charges";
 import { summarizeTargets } from "@/lib/reports/technicians";
 import { loadTargetData } from "@/lib/reports/technicians-data";
 import { resolveReportMonth } from "@/lib/reports/parts-data";
 import { monthLabel } from "@/lib/reports/parts";
-import { progress, scaleTarget, targetFor } from "@/lib/reports/targets";
+import { progress, scaleTarget, targetCutNote, targetFor } from "@/lib/reports/targets";
 import { loadLeaveFactors } from "@/lib/day-off-server";
 import { loadTargetRows } from "@/lib/reports/targets-data";
 import ProgressBar from "@/components/targets/ProgressBar";
@@ -44,7 +45,7 @@ export default async function TargetCard({ technicianId }: { technicianId: strin
         <CardDescription className="text-xs">
           Dari tiket service yang kamu selesaikan bulan ini dan jasa yang dicatat di Rincian Biaya.
           {target.source === "none" && " Belum ada target yang diatur untuk bulan ini."}
-          {target.leaveDays > 0 && ` Target sudah dikurangi ${target.leaveDays} hari cuti.`}
+          {targetCutNote(target) && ` Target sudah disesuaikan: ${targetCutNote(target)}.`}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -57,6 +58,9 @@ export default async function TargetCard({ technicianId }: { technicianId: strin
             </div>
           ))}
         </div>
+        <Link href="/technician/kpi" className="self-start text-sm font-medium text-primary underline-offset-4 hover:underline">
+          Lihat tiketnya dan bulan lalu
+        </Link>
         {(mine?.unpriced ?? 0) > 0 && (
           <p className="text-xs text-tone-amber-fg">
             {mine!.unpriced} jasa belum ada harga jual — omzetnya belum terhitung.

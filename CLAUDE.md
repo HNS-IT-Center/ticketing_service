@@ -1365,6 +1365,16 @@ Branch `feat/kode-tiket-baru` (on `fix/tautan-jasa-otomatis`), not pushed. ⛔ M
 |---|------|--------|-------|
 | TC1 | **`NGH-01-150127-0012`** | ✅ local | Owner, 2026-12-26: store, kind (01 rakit PC, 02 service, 03 klaim garansi, 04 cleaning, 05 upgrade — never reuse a number, a new kind takes 06), DDMMYY in WIB, the store's number of the year. One number per store across all kinds; a new month changes only the date, a new year restarts it. `lib/ticket-number.ts` (pure) + `TicketNumberCounter` (store_code, year). Switches by the clock at midnight WIB, 1 Jan 2027, so it can ship earlier; old codes stay. A deleted ticket's number is not given out again (closes BL34 from then on); a ticket that fails to save leaves a gap. Klaim Langsung uses the day it was entered. **Never sort by `ticket_code` as text**: lists sort by `created_at`, tables in memory by `ticketCodeSortKey`. RMA codes unchanged. At 1024px some tables scroll about 40px more inside their frame |
 
+### SPRINT 2026-12-26 — KPI: leave from HRIS, month lock, technicians check their own figures
+Branch `feat/kpi-jadwal-hris` (on `chore/poin-jasa-desember`), not pushed. ⛔ Migration `20261226150000_kpi_leave_freeze` — run `scripts/vps-20261226150000_kpi_leave_freeze.sql` on the VPS **before** `main`. Env `HRIS_API_TOKEN` (scope `schedule.read`), empty = pull off.
+
+| # | Task | Status | Notes |
+|---|------|--------|-------|
+| KP3 | **Leave from HRIS** | ✅ local | Hourly pull of `GET /api/v1/schedule` into `HrisScheduleDay` (work / off / absent / exited / not_joined — names and the kind of absence are dropped). Matched by `sso_sub`, then exact email. `/admin/settings/hris` (tab Jadwal HRIS): pull now, differences per technician, and **from which month targets use HRIS** (`HrisScheduleSync.use_from_month`, earliest 2027-01, off until an admin picks it). One source per month, chosen in `loadLeaveFactors`. Rule shared with Web Data: ABSENT reduces the target; days off and holidays do not; half a day is a day; someone who joined or left mid-month is held to the share of calendar days employed. Unknown to HRIS = whole target. HRIS serves 31 days back, so the first pull must happen by the end of January for a complete January |
+| KP4 | **Month lock** | ✅ local | From January 2027 a month is locked at the end of the 4th of the next one (`KpiMonthFreeze`: tickets, bill lines, targets, leave — not totals). `loadTargetData`, `loadTargetRows` and `loadLeaveFactors` read a locked month from there, so the report, the technician's page and `/api/v1/technician-kpi` agree. No unlock. The leaderboard is not affected |
+| KP5 | **Angka KPI Saya** (`/technician/kpi`) | ✅ local | This month and last, with the tickets behind the figures and what is missing on them. Bell `kpi_check` on the 1st and 3rd from 08.00 to every active technician |
+| KP6 | **Scheduled jobs** | ✅ local | `instrumentation.ts` → `lib/jobs`: a tick every 5 minutes in the one container. Production only; `JOBS_DISABLED=1` / `ENABLE_JOBS=1`. A once-only job claims a `JobRun` key in its own transaction |
+
 ## 📋 BACKLOG — what is likely to come next
 
 Ordered roughly by how much is already decided.

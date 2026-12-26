@@ -3,6 +3,10 @@ import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
 import { accessFor } from "@/lib/access-server";
 import { isAdminRole } from "@/lib/admin-roles";
+import type { LeaveShare } from "@/lib/reports/targets";
+import { loadFreeze } from "@/lib/hris/freeze-server";
+import { hrisLeaveShare } from "@/lib/hris/schedule";
+import { loadHrisDays, usesHrisLeave } from "@/lib/hris/schedule-sync";
 import { daysOffOf, leaveFactor, readWorkDays, type CoverRule, type Weekday } from "@/lib/day-off";
 
 /**
@@ -111,12 +115,27 @@ export async function loadCoverRules(technicianIds?: string[]): Promise<CoverRul
 }
 
 /**
- * How much of a month's target still applies to each technician after leave
- * (lib/day-off.ts `leaveFactor`). A technician missing from the map keeps the
- * whole target.
+ * How much of a month's target still applies to each technician after leave.
+ * A technician missing from the map keeps the whole target.
+ *
+ * One source per month (owner, 2026-12-26): a locked month as it was locked;
+ * from the month chosen on the Jadwal HRIS page, HRIS (someone HRIS does not
+ * know keeps the whole target, and that page names them); before it, the leave
+ * recorded here.
  */
-export async function loadLeaveFactors(technicianIds: string[], month: string) {
-  const out = new Map<string, ReturnType<typeof leaveFactor>>();
+export async function loadLeaveFactors(technicianIds: string[], month: string): Promise<Map<string, LeaveShare>> {
+  const frozen = await loadFreeze(month);
+  if (frozen) return new Map(technicianIds.flatMap((id) => (frozen.data.leave[id] ? [[id, frozen.data.leave[id]] as const] : [])));
+  if (await usesHrisLeave(month)) {
+    const days = await loadHrisDays(technicianIds, month);
+    return new Map([...days].map(([id, d]) => [id, hrisLeaveShare(d, month)]));
+  }
+  return loadOwnLeaveFactors(technicianIds, month);
+}
+
+/** The same from this app's own records: the weekly pattern and TechnicianLeave (lib/day-off.ts `leaveFactor`). */
+export async function loadOwnLeaveFactors(technicianIds: string[], month: string): Promise<Map<string, LeaveShare>> {
+  const out = new Map<string, LeaveShare>();
   if (technicianIds.length === 0) return out;
   const [y, m] = month.split("-").map(Number);
   const [users, leaves] = await Promise.all([

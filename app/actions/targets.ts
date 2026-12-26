@@ -6,6 +6,8 @@ import { monthRange } from "@/lib/reports/parts";
 import { DEFAULT_SCOPE, readTargetForm } from "@/lib/reports/targets";
 import { logActivity } from "@/lib/activity";
 import { requirePage } from "@/lib/page-access";
+import { loadFreeze } from "@/lib/hris/freeze-server";
+import { monthName } from "@/lib/hris/kpi-calendar";
 
 /**
  * Set a monthly target, from the month on screen onward.
@@ -22,6 +24,7 @@ export async function saveTargetAction(formData: FormData) {
 
   const month = String(formData.get("month") ?? "");
   if (!monthRange(month)) return { error: "Bulan tidak valid." };
+  if (await loadFreeze(month)) return { error: `KPI ${monthName(month)} sudah dikunci. Buka bulan berikutnya untuk mengubah target.` };
 
   const scope = String(formData.get("scope") ?? "");
   if (scope !== DEFAULT_SCOPE) {

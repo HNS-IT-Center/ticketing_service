@@ -92,6 +92,7 @@ export const ACTIVITY_ACTIONS = {
   "api_client.create": { area: "setting", label: "Buat client API" },
   "api_client.rotate": { area: "setting", label: "Ganti token client API" },
   "api_client.revoke": { area: "setting", label: "Cabut client API" },
+  "hris.leave_source": { area: "setting", label: "Ubah sumber cuti" },
   "target.update": { area: "setting", label: "Ubah target" },
   "schedule.leave": { area: "setting", label: "Atur cuti" },
   "schedule.override": { area: "setting", label: "Tukar shift" },

@@ -61,18 +61,28 @@ export function targetFor(rows: readonly TargetRow[], technicianId: string, mont
   return defaultTarget(rows, month);
 }
 
-/** A month's leave as it bears on the target (lib/day-off.ts `leaveFactor`). */
-export type LeaveShare = { scheduled: number; leave: number; factor: number };
+/**
+ * A month's leave as it bears on the target: from this app's own leave
+ * (lib/day-off.ts `leaveFactor`) or from HRIS (lib/hris/schedule.ts).
+ * `partialMonth`: employed for part of the month only.
+ */
+export type LeaveShare = { scheduled: number; leave: number; factor: number; partialMonth?: boolean };
 
 /**
  * The target after leave (owner, 2026-11-19: "cuti mengurangi target"): each
  * measure scaled by the share of scheduled days not on leave, rounded. No
  * leave, or nothing to measure it against, leaves the target as it is.
  */
-export function scaleTarget(target: MonthTarget, share: LeaveShare | undefined): MonthTarget & { leaveDays: number } {
-  if (!share || share.leave === 0 || share.factor >= 1) return { ...target, leaveDays: 0 };
+export function scaleTarget(target: MonthTarget, share: LeaveShare | undefined): MonthTarget & { leaveDays: number; partialMonth: boolean } {
+  if (!share || share.factor >= 1) return { ...target, leaveDays: 0, partialMonth: false };
   const scale = (v: number | null) => (v === null ? null : Math.round(v * share.factor));
-  return { ...target, jobs: scale(target.jobs), revenue: scale(target.revenue), points: scale(target.points), leaveDays: share.leave };
+  return { ...target, jobs: scale(target.jobs), revenue: scale(target.revenue), points: scale(target.points), leaveDays: share.leave, partialMonth: share.partialMonth ?? false };
+}
+
+/** Why a target is lower than the one set, for the screens that show it; null when it is not. */
+export function targetCutNote(t: { leaveDays: number; partialMonth: boolean }): string | null {
+  const parts = [t.leaveDays > 0 ? `${t.leaveDays} hari cuti` : null, t.partialMonth ? "masuk/keluar di tengah bulan" : null].filter(Boolean);
+  return parts.length ? parts.join(", ") : null;
 }
 
 export type Progress = { value: number; target: number; percent: number; met: boolean };

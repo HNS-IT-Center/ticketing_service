@@ -89,6 +89,6 @@ Field lama tidak diubah. Response tetap tanpa nama, customer, kode tiket, atau h
 
 ## Yang masih terbuka
 
-1. Poin untuk jasa yang masih 0, dan apakah baris Desember ikut diperbarui.
-2. Angka target poin: satu bawaan, atau ada yang khusus.
+1. Angka target poin: ditunda (owner, 26 Desember 2026), karena penentuan KPI masih bisa berubah. Selama target kosong, HRIS tidak menghitung baris ini 0; atasan yang mengisinya.
+2. Poin jasa: usulan 26 Desember dipakai dulu dan berlaku juga untuk baris Desember, keyboard 5 poin. Bila berubah lagi, ubah di Daftar Jasa lalu jalankan ulang `scripts/vps-samakan-poin-desember.sql`, paling lambat sebelum KPI Desember dikunci.
 3. Siapa yang menandai servis ulang: Koordinator atau Head Teknisi.

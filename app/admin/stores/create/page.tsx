@@ -54,7 +54,7 @@ export default function CreateStorePage() {
             >
               <Input id="cs-code" name="code" className="font-mono uppercase" placeholder="e.g. NGW" maxLength={6} required />
               <p className="text-xs text-muted-foreground">
-                Tickets from this store will be numbered: <strong className="font-mono">NGW-000001</strong>
+                Tickets from this store will be numbered: <strong className="font-mono">NGW-01-150127-0001</strong>
               </p>
             </FormField>
 

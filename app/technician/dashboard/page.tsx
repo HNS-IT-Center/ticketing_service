@@ -1,3 +1,4 @@
+import { ticketCodeSortKey } from "@/lib/ticket-number";
 import { requireRole } from "@/lib/session";
 import { urlSort } from "@/lib/table-sort";
 import { TICKET_STATUSES } from "@/lib/ticket-list-filter";
@@ -119,7 +120,7 @@ export default async function TechnicianDashboard({ searchParams }: { searchPara
 
   type ActiveTicket = (typeof activeTickets)[number];
   const activeColumns: DataTableColumn<ActiveTicket>[] = [
-    { key: "code", sortValue: (t) => t.ticket_code, header: "Ticket Code", cell: (t) => <span title={t.ticket_code} className="block max-w-32 truncate font-mono">{t.ticket_code}</span>, mobile: "title" },
+    { key: "code", sortValue: (t) => ticketCodeSortKey(t.ticket_code), header: "Ticket Code", cell: (t) => <span title={t.ticket_code} className="block max-w-44 truncate font-mono">{t.ticket_code}</span>, mobile: "title" },
     { key: "type", sortValue: (t) => t.ticket_type, header: "Type", cell: (t) => <span className="capitalize">{t.ticket_type.replace("_", " ")}</span> },
     { key: "customer", sortValue: (t) => ticketPartyName(t), header: "Customer", cell: (t) => ticketPartyName(t) || "Guest" },
     ...(isCoordinator

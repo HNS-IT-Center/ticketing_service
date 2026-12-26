@@ -1,3 +1,4 @@
+import { ticketCodeSortKey } from "@/lib/ticket-number";
 import { ClipboardCheck, MessageCircle } from "lucide-react";
 import { urlSort } from "@/lib/table-sort";
 import { pickStores, requireStoreViewer } from "@/lib/store-scope-server";
@@ -37,7 +38,7 @@ export default async function StoreFollowupsPage({ searchParams }: { searchParam
 
   const columns: DataTableColumn<FollowupItem>[] = [
     {
-      key: "code", sortValue: (i) => i.code,
+      key: "code", sortValue: (i) => ticketCodeSortKey(i.code),
       header: "Kode",
       mobile: "title",
       cell: (i) => (

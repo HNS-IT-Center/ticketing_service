@@ -14,7 +14,7 @@ export default function RecencyCode({
   const recency = ticketRecency({ ...ticket, last_status_at: ticket.status_logs[0]?.created_at ?? null }, now);
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-      <span title={ticket.ticket_code} className="block max-w-32 truncate font-mono">
+      <span title={ticket.ticket_code} className="block max-w-44 truncate font-mono">
         {ticket.ticket_code}
       </span>
       {recency && (

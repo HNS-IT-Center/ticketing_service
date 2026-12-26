@@ -139,7 +139,7 @@ export async function createDirectClaimAction(
     const { dates } = claim;
     const store_stock = claim.ownership === "store_stock";
     const backdated = mayBackdate && dates.claimAt.getTime() < now - 60_000;
-    let ticketCode = await nextStoreTicketCode(store.code);
+    let ticketCode = await nextStoreTicketCode(store.code, "warranty_claim");
     let created: { ticketId: string; rmaCaseId: string; rmaCode: string } | null = null;
 
     for (let attempt = 0; attempt < 10 && created === null; attempt++) {
@@ -253,7 +253,7 @@ export async function createDirectClaimAction(
       } catch (err) {
         if (isRmaCodeCollision(err)) continue;
         if (isTicketCodeCollision(err)) {
-          ticketCode = await nextStoreTicketCode(store.code);
+          ticketCode = await nextStoreTicketCode(store.code, "warranty_claim");
           continue;
         }
         throw err;

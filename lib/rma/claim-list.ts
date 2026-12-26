@@ -172,7 +172,8 @@ export function claimListOrderBy(sort: string): Prisma.TicketOrderByWithRelation
   const { key, dir } = readSort(sort, CLAIM_SORT_KEYS, DEFAULT_CLAIM_SORT);
   switch (key) {
     case "code":
-      return { ticket_code: dir };
+      // Not the text: new codes would group by kind of work (lib/ticket-number.ts).
+      return [{ created_at: dir }, { ticket_code: dir }];
     case "rma":
       return [{ rma_case: { rma_code: dir } }, { updated_at: "desc" }];
     case "customer":

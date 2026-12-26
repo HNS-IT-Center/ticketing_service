@@ -1,3 +1,4 @@
+import { ticketCodeSortKey } from "@/lib/ticket-number";
 import { requirePage } from "@/lib/page-access";
 import { urlSort } from "@/lib/table-sort";
 import { scopedStoreIds, storeScopeFor } from "@/lib/store-scope-server";
@@ -65,7 +66,7 @@ export default async function BuildListPage({ searchParams }: { searchParams: Pr
   const columns: DataTableColumn<BuildRow>[] = [
     { key: "photo", header: "Foto", interactive: true, cell: (r) => (r.photos.length ? <PhotoStrip size="sm" max={1} photos={r.photos} /> : <span className="text-xs text-muted-foreground">—</span>) },
     {
-      key: "code", sortValue: (r) => r.code,
+      key: "code", sortValue: (r) => ticketCodeSortKey(r.code),
       header: "Kode",
       mobile: "title",
       cell: (r) => (

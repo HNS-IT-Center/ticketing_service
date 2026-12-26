@@ -1358,6 +1358,13 @@ Plan and open decisions: `docs/plan-kpi-hris.md`. ⛔ Migration `20261224090000_
 | KP1 | **Automatic labour lines find their job by key** | ✅ committed on `fix/tautan-jasa-otomatis`, not pushed; VPS SQL done 2026-12-24 | `notes.untypedJobs` > 0 was read as technicians typing jobs; the form has not allowed that since W4-J. New unlinked lines come only from the app itself: the check fee and the PC assembly looked their job up **by name**, so a rename or deactivation broke every later line. `ServiceJob.system_key` (`check_fee`, `pc_assembly`; `SYSTEM_JOBS` in `lib/service-jobs.ts`) is used instead, an inactive job still links, and a system job cannot be deleted. Also moved to the key: the price-before-Start-Work guard and the invoice's unbilled-fee notice. Existing unlinked lines are **not** touched. Quotation service lines matching no job stay unlinked |
 | KP2 | **Point target and job points** | ⬜ owner | Waiting for the output of `scripts/cek-kpi-teknisi.sql` (read only) from production. Needed before 2027-01-01 |
 
+### SPRINT 2026-12-26 — new ticket codes from January 2027
+Branch `feat/kode-tiket-baru` (on `fix/tautan-jasa-otomatis`), not pushed. ⛔ Migration `20261226090000_ticket_number_counter` — run `scripts/vps-20261226090000_ticket_number_counter.sql` on the VPS **before** `main`, and release both **before 1 January 2027**.
+
+| # | Task | Status | Notes |
+|---|------|--------|-------|
+| TC1 | **`NGH-01-150127-0012`** | ✅ local | Owner, 2026-12-26: store, kind (01 rakit PC, 02 service, 03 klaim garansi, 04 cleaning, 05 upgrade — never reuse a number, a new kind takes 06), DDMMYY in WIB, the store's number of the year. One number per store across all kinds; a new month changes only the date, a new year restarts it. `lib/ticket-number.ts` (pure) + `TicketNumberCounter` (store_code, year). Switches by the clock at midnight WIB, 1 Jan 2027, so it can ship earlier; old codes stay. A deleted ticket's number is not given out again (closes BL34 from then on); a ticket that fails to save leaves a gap. Klaim Langsung uses the day it was entered. **Never sort by `ticket_code` as text**: lists sort by `created_at`, tables in memory by `ticketCodeSortKey`. RMA codes unchanged. At 1024px some tables scroll about 40px more inside their frame |
+
 ## 📋 BACKLOG — what is likely to come next
 
 Ordered roughly by how much is already decided.

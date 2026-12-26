@@ -76,6 +76,6 @@ describe("status filter follows the RMA stage", () => {
 describe("claimListOrderBy", () => {
   it("defaults to most recently updated", () => {
     expect(claimListOrderBy("")).toEqual({ updated_at: "desc" });
-    expect(claimListOrderBy("code_asc")).toEqual({ ticket_code: "asc" });
+    expect(claimListOrderBy("code_asc")).toEqual([{ created_at: "asc" }, { ticket_code: "asc" }]);
   });
 });

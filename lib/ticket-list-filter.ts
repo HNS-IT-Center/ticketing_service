@@ -1,3 +1,4 @@
+import { ticketCodeSortKey } from "@/lib/ticket-number";
 import type { Prisma, TicketStatus } from "@prisma/client";
 import { ticketStatusDisplay } from "./status-display";
 import { readSort, sortRows, type SortState, type SortValue } from "./table-sort";
@@ -118,7 +119,8 @@ export function ticketListOrderBy(sort: string): Prisma.TicketOrderByWithRelatio
   const { key, dir } = readSort(sort, TICKET_SORT_KEYS, DEFAULT_TICKET_SORT_STATE);
   switch (key) {
     case "code":
-      return { ticket_code: dir };
+      // Not the text: new codes would group by kind of work (lib/ticket-number.ts).
+      return [{ created_at: dir }, { ticket_code: dir }];
     case "type":
       return [{ ticket_type: dir }, { updated_at: "desc" }];
     case "customer":
@@ -202,7 +204,7 @@ export function sortTicketsInMemory<T extends MemoryTicket>(
   extra: Record<string, (row: T) => SortValue> = {},
 ): T[] {
   const values: Record<string, (row: T) => SortValue> = {
-    code: (t) => t.ticket_code,
+    code: (t) => ticketCodeSortKey(t.ticket_code),
     type: (t) => t.ticket_type,
     customer: (t) => (t.is_for_self ? t.user?.name : t.customer_name) ?? t.user?.name,
     status: (t) => TICKET_STATUSES.indexOf(t.status),

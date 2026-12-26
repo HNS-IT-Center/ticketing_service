@@ -1,3 +1,4 @@
+import { ticketCodeSortKey } from "@/lib/ticket-number";
 import { requirePage } from "@/lib/page-access";
 import { urlSort } from "@/lib/table-sort";
 import { scopedStoreIds, storeScopeFor } from "@/lib/store-scope-server";
@@ -75,7 +76,7 @@ export default async function FinanceClaimsPage({ searchParams }: { searchParams
 
   const columns: DataTableColumn<StoreClaimRow>[] = [
     {
-      key: "code", sortValue: (r) => r.code,
+      key: "code", sortValue: (r) => ticketCodeSortKey(r.code),
       header: "Klaim",
       mobile: "title",
       cell: (r) => (

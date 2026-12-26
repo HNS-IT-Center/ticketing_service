@@ -1,3 +1,4 @@
+import { ticketCodeSortKey } from "@/lib/ticket-number";
 import { requirePage } from "@/lib/page-access";
 import { urlSort } from "@/lib/table-sort";
 import Link from "next/link";
@@ -187,7 +188,7 @@ export default async function PartsReportPage({
 
   type DetailRow = (typeof data)[number];
   const detailColumns: DataTableColumn<DetailRow>[] = [
-    { key: "ticket", sortValue: (r) => r.ticketCode, header: "Tiket", mobile: "title", cell: (r) => <span className="font-semibold whitespace-nowrap text-primary">{r.ticketCode}</span> },
+    { key: "ticket", sortValue: (r) => ticketCodeSortKey(r.ticketCode), header: "Tiket", mobile: "title", cell: (r) => <span className="font-semibold whitespace-nowrap text-primary">{r.ticketCode}</span> },
     { key: "date", sortValue: (r) => r.createdAt, sortFirst: "desc", header: "Tanggal", className: "whitespace-nowrap", cell: (r) => <span className="text-[0.8125rem]">{formatDateTime(r.createdAt)}</span> },
     { key: "store", sortValue: (r) => r.storeName, header: "Toko", className: "whitespace-normal", cell: (r) => r.storeName ?? "—" },
     { key: "technician", sortValue: (r) => r.technicianName, header: "Teknisi", className: "whitespace-normal", cell: (r) => r.technicianName },

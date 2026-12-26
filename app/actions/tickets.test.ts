@@ -137,6 +137,7 @@ afterAll(async () => {
   });
   const ids = tickets.map((t) => t.id);
   if (ids.length > 0) {
+    await db.ticketNumberCounter.deleteMany({ where: { store_code: CODE } });
     await db.notification.deleteMany({ where: { ticket_id: { in: ids } } });
     await db.ticketStatusLog.deleteMany({ where: { ticket_id: { in: ids } } });
     await db.ticketAttachment.deleteMany({ where: { ticket_id: { in: ids } } });
@@ -165,7 +166,7 @@ describe("createTicketAction — warranty claim", () => {
       status: "waiting",
       technician_id: technicianId,
     });
-    expect(ticket?.ticket_code).toMatch(new RegExp(`^${CODE}-\\d{6}$`));
+    expect(ticket?.ticket_code).toMatch(new RegExp(`^${CODE}-(\\d{6}|03-\\d{6}-\\d{4})$`));
   });
 
   it("sends the technician back to their own ticket list", async () => {
@@ -348,6 +349,9 @@ describe("createTicketAction — photos of the claimed unit", () => {
 });
 
 describe("createTicketAction — ticket codes", () => {
+  /** The last part of a code, old shape or new. */
+  const numberOf = (code: string) => parseInt(code.slice(code.lastIndexOf("-") + 1), 10);
+
   it("numbers tickets sequentially within a store", async () => {
     const seen: string[] = [];
     for (let i = 0; i < 3; i++) {
@@ -360,7 +364,7 @@ describe("createTicketAction — ticket codes", () => {
       seen.push(t!.ticket_code);
     }
 
-    const nums = seen.map((c) => parseInt(c.slice(CODE.length + 1), 10));
+    const nums = seen.map(numberOf);
     expect(nums[1]).toBe(nums[0] + 1);
     expect(nums[2]).toBe(nums[1] + 1);
   });
@@ -368,18 +372,12 @@ describe("createTicketAction — ticket codes", () => {
   it("does not reuse a number when the newest row carries a low one", async () => {
     // The reported production failure: a backdated row leaves a low number on
     // the newest ticket, and allocation by created_at then repeats it forever.
-    const highest = await db.ticket.findFirst({
-      where: { ticket_code: { startsWith: `${CODE}-` } },
-      orderBy: { ticket_code: "desc" },
-      select: { ticket_code: true },
-    });
-    const highestNum = parseInt(highest!.ticket_code.slice(CODE.length + 1), 10);
+    const rows = await db.ticket.findMany({ where: { store_location_id: storeId }, select: { ticket_code: true } });
+    const codes = rows.map((t) => t.ticket_code).sort((x, y) => numberOf(x) - numberOf(y));
+    const highestNum = numberOf(codes[codes.length - 1]);
 
     // Make the LOWEST-numbered ticket the most recently created one.
-    await db.ticket.update({
-      where: { ticket_code: `${CODE}-000001` },
-      data: { created_at: new Date() },
-    });
+    await db.ticket.update({ where: { ticket_code: codes[0] }, data: { created_at: new Date() } });
 
     const result = await createTicketAction(claimForm({ device_sn: "SN-AFTER-BACKDATE" }));
     expect(result).toMatchObject({ success: true });
@@ -388,9 +386,20 @@ describe("createTicketAction — ticket codes", () => {
       where: { device_sn: "SN-AFTER-BACKDATE" },
       select: { ticket_code: true },
     });
-    expect(created?.ticket_code).toBe(
-      `${CODE}-${String(highestNum + 1).padStart(6, "0")}`,
-    );
+    expect(numberOf(created!.ticket_code)).toBe(highestNum + 1);
+  });
+
+  it("gives a ticket made in 2027 the new code, with its kind and date", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-15T10:00:00+07:00") });
+    try {
+      expect(await createTicketAction(claimForm({ device_sn: "SN-CODE-2027" }))).toMatchObject({ success: true });
+    } finally {
+      vi.useRealTimers();
+    }
+    const t = await db.ticket.findFirstOrThrow({ where: { device_sn: "SN-CODE-2027", store_location_id: storeId }, select: { ticket_code: true } });
+    expect(t.ticket_code).toMatch(new RegExp(`^${CODE}-03-150127-\\d{4}$`));
+    // The clock is back in the real day, where a 2027 code would confuse the old numbering.
+    await db.ticket.update({ where: { ticket_code: t.ticket_code }, data: { ticket_code: `${CODE}x2027` } });
   });
 
   it("gives every ticket in the store a distinct code", async () => {

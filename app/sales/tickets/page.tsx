@@ -87,7 +87,7 @@ export default async function SalesTicketsPage({
       key: "code",
       header: "Code",
       sortKey: "code",
-      cell: (t) => <span title={t.ticket_code} className="block max-w-32 truncate font-mono">{t.ticket_code}</span>,
+      cell: (t) => <span title={t.ticket_code} className="block max-w-44 truncate font-mono">{t.ticket_code}</span>,
       mobile: "title",
     },
     { key: "type", header: "Type", sortKey: "type", cell: (t) => <span className="capitalize">{t.ticket_type.replace("_", " ")}</span>, className: "hidden xl:table-cell" },

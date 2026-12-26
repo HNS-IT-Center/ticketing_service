@@ -1,7 +1,37 @@
+import type { TicketType } from "@prisma/client";
 import { db } from "@/lib/db";
+import { codeYear, formatTicketCode, usesNewCode } from "@/lib/ticket-number";
 
 /**
- * Next ticket code for a store, derived from the HIGHEST code that store has.
+ * The code for a store's next ticket. From 1 January 2027 WIB it has the new
+ * shape (lib/ticket-number.ts) and takes a number from the store's counter;
+ * until then the old one. The switch is by the clock, so the release can go
+ * out before the day.
+ */
+export async function nextStoreTicketCode(storeCode: string, type: TicketType, at: Date = new Date()): Promise<string> {
+  if (!usesNewCode(at)) return nextOldTicketCode(storeCode);
+  return formatTicketCode(storeCode, type, at, await takeNumber(storeCode, codeYear(at)));
+}
+
+/**
+ * The store's next number of the year. The counter row is locked from the
+ * increment to the commit, so two tickets at the same moment never read the
+ * same number. A number is spent once taken: a deleted ticket's is not given
+ * out again, and a ticket that fails to save leaves a gap.
+ */
+async function takeNumber(storeCode: string, year: number): Promise<number> {
+  return db.$transaction(async (tx) => {
+    await tx.$executeRaw`INSERT INTO \`TicketNumberCounter\` (\`store_code\`, \`year\`, \`last_number\`) VALUES (${storeCode}, ${year}, 1) ON DUPLICATE KEY UPDATE \`last_number\` = \`last_number\` + 1`;
+    const row = await tx.ticketNumberCounter.findUniqueOrThrow({
+      where: { store_code_year: { store_code: storeCode, year } },
+      select: { last_number: true },
+    });
+    return row.last_number;
+  });
+}
+
+/**
+ * Next code in the shape used through 2026, derived from the HIGHEST code that store has.
  *
  * It used to read the most recently *created* ticket and add one, which assumes
  * creation order matches numbering order. It does not have to. A row with a
@@ -21,7 +51,7 @@ import { db } from "@/lib/db";
  * another store still occupies its old number. Same approach as
  * `allocateRmaCode()` in app/actions/rma.ts.
  */
-export async function nextStoreTicketCode(storeCode: string): Promise<string> {
+async function nextOldTicketCode(storeCode: string): Promise<string> {
   const prefix = `${storeCode}-`;
   const highest = await db.ticket.findFirst({
     where: { ticket_code: { startsWith: prefix } },

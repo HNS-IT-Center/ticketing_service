@@ -181,6 +181,16 @@ enum RmaDecision {
 // STORE LOCATIONS
 // ─────────────────────────────────────────────
 
+/// The last ticket number a store has given out in a year (lib/ticket-code.ts).
+/// Keyed by the code, not the store row: the code is what is printed.
+model TicketNumberCounter {
+  store_code  String
+  year        Int
+  last_number Int
+
+  @@id([store_code, year])
+}
+
 model StoreLocation {
   id         String  @id @default(cuid())
   name       String  @unique       // e.g. "Nagoya Gateway"

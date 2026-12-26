@@ -109,7 +109,7 @@ export async function TicketLog({
       header: "Ticket",
       mobile: "title",
       cell: (log) => (
-        <span title={log.ticket.ticket_code} className="block max-w-32 truncate font-mono font-semibold text-primary">
+        <span title={log.ticket.ticket_code} className="block max-w-44 truncate font-mono font-semibold text-primary">
           {log.ticket.ticket_code}
         </span>
       ),

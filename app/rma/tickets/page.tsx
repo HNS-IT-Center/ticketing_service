@@ -148,7 +148,7 @@ export default async function RmaTicketsPage({
       key: "code",
       header: "Code",
       sortKey: "code",
-      cell: (t) => <span title={t.ticket_code} className="block max-w-32 truncate font-mono">{t.ticket_code}</span>,
+      cell: (t) => <span title={t.ticket_code} className="block max-w-44 truncate font-mono">{t.ticket_code}</span>,
       mobile: "title",
     },
     {

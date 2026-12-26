@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { customAlphabet } from "nanoid";
 import { randomBytes } from "crypto";
 import { db } from "@/lib/db";
-import type { Prisma } from "@prisma/client";
+import type { TicketType, Prisma } from "@prisma/client";
 import { nextStoreTicketCode, isTicketCodeCollision } from "@/lib/ticket-code";
 import { requireSession } from "@/lib/session";
 import { uploadToR2, getExt, getFileType } from "@/lib/r2";
@@ -423,7 +423,7 @@ export async function createTicketAction(formData: FormData) {
     : null;
 
   const allocateCode = () =>
-    store ? nextStoreTicketCode(store.code) : Promise.resolve(`TKT-${nanoid()}`);
+    store ? nextStoreTicketCode(store.code, ticket_type as TicketType) : Promise.resolve(`TKT-${nanoid()}`);
 
   const ticket_code = await allocateCode();
 

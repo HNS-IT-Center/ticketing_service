@@ -50,7 +50,7 @@ describe("GET /admin/tickets/export", () => {
     // Same filter as the list, and no page size: every matching ticket.
     const args = findMany.mock.calls[0][0] as Record<string, unknown>;
     expect(args.where).toEqual({ status: "done", ...ticketSearchWhere("NGW") });
-    expect(args.orderBy).toEqual({ ticket_code: "asc" });
+    expect(args.orderBy).toEqual([{ created_at: "asc" }, { ticket_code: "asc" }]);
     expect(args).not.toHaveProperty("take");
   });
 });

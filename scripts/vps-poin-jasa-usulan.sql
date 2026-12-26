@@ -6,7 +6,7 @@ CREATE TEMPORARY TABLE usulan (nama VARCHAR(191) CHARACTER SET utf8mb4 COLLATE u
 INSERT INTO usulan VALUES
   ('Jasa Rakit PC', 5),
   ('Clining repasta pc advance care', 5),
-  ('Clining leptop kena air + repasta', 5),
+  ('Clining leptop yg kena air + clining repasta', 5),
   ('Clinkng repasta lequit metal', 4),
   ('clining leptop standard care', 2),
   ('clining pc standar care', 2),

@@ -290,7 +290,7 @@ export default function ExportToPDF({ rows, filterMonth, filterYear, monthLabel,
       <tr>
         <th>Rank</th>
         <th>Technician</th>
-        <th>Shift</th>
+        <th>Shift (lokal)</th>
         <th class="num">Tickets</th>
         <th class="num">Done</th>
         <th class="num">Cancelled</th>

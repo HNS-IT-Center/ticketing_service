@@ -233,7 +233,7 @@ export default async function TechnicianProfilePage() {
             <div className="text-lg font-bold text-foreground">{user.name}</div>
             <div className="text-sm text-muted-foreground">
               {user.is_team_leader ? "Store Coordinator" : "Technician"}
-              {user.shift ? ` · ${user.shift.charAt(0).toUpperCase() + user.shift.slice(1)} Shift` : ""}
+              {user.shift ? ` · ${user.shift.charAt(0).toUpperCase() + user.shift.slice(1)} Shift (jadwal lokal)` : ""}
             </div>
             {/* Active title badge */}
             {activeTitle && (() => {

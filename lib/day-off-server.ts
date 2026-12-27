@@ -7,7 +7,7 @@ import type { LeaveShare } from "@/lib/reports/targets";
 import { loadFreeze } from "@/lib/hris/freeze-server";
 import { hrisLeaveShare } from "@/lib/hris/schedule";
 import { loadHrisDays, usesHrisLeave } from "@/lib/hris/schedule-sync";
-import { daysOffOf, leaveFactor, readWorkDays, type CoverRule, type Weekday } from "@/lib/day-off";
+import { daysOfMonth, daysOffOf, leaveFactor, readWorkDays, type CoverRule, type Weekday } from "@/lib/day-off";
 
 /**
  * Who may set technicians' schedules, and whose (owner, 2026-11-19: the
@@ -104,12 +104,13 @@ export async function loadCoverRules(technicianIds?: string[]): Promise<CoverRul
       replacement: { is_active: true },
       ...(technicianIds ? { OR: [{ technician_id: { in: technicianIds } }, { replacement_id: { in: technicianIds } }] } : {}),
     },
-    select: { technician_id: true, replacement_id: true, technician: { select: { name: true, work_days: true } } },
+    select: { technician_id: true, replacement_id: true, replacement: { select: { name: true } }, technician: { select: { name: true, work_days: true } } },
   });
   return rules.map((r) => ({
     technicianId: r.technician_id,
     technicianName: r.technician.name,
     replacementId: r.replacement_id as string,
+    replacementName: r.replacement?.name,
     workDays: readWorkDays(r.technician.work_days),
   }));
 }
@@ -128,7 +129,10 @@ export async function loadLeaveFactors(technicianIds: string[], month: string): 
   if (frozen) return new Map(technicianIds.flatMap((id) => (frozen.data.leave[id] ? [[id, frozen.data.leave[id]] as const] : [])));
   if (await usesHrisLeave(month)) {
     const days = await loadHrisDays(technicianIds, month);
-    return new Map([...days].map(([id, d]) => [id, hrisLeaveShare(d, month)]));
+    // The pull reaches two weeks ahead, so next month arrives in part. Until its
+    // last day is in, there is no whole month to take a share of.
+    const last = daysOfMonth(month).at(-1);
+    return new Map([...days].filter(([, d]) => d.some((x) => x.date === last)).map(([id, d]) => [id, hrisLeaveShare(d, month)]));
   }
   return loadOwnLeaveFactors(technicianIds, month);
 }

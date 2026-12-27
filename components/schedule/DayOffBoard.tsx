@@ -7,6 +7,7 @@ import { AlertTriangle, CalendarOff, Loader2, Pencil, ShieldCheck, UserCheck } f
 import { saveDayOffRuleAction } from "@/app/actions/day-off";
 import { clashDays, listDays, MAX_DAYS_OFF, NOTE_MAX, spread, WEEK, WEEKDAY_LABELS, WEEKDAY_SHORT, type Weekday } from "@/lib/day-off";
 import type { DayOffMember } from "@/lib/day-off-server";
+import { OfficialScheduleNote } from "./HrisNotes";
 import { FormField } from "@/components/app/FormField";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,10 +32,10 @@ export function DayOffBoard({ members, canEdit }: { members: DayOffMember[]; can
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 font-bold">
-          <CalendarOff aria-hidden className="size-[18px] text-primary" /> Libur tetap & pengganti
+          <CalendarOff aria-hidden className="size-[18px] text-primary" /> Libur tetap & pengganti (jadwal lokal)
         </CardTitle>
         <CardDescription>
-          {setCount} dari {members.length} teknisi sudah diatur. Pengganti mendapat notifikasi dan tercatat di jadwal; tiket tidak dipindahkan otomatis.
+          {setCount} dari {members.length} teknisi sudah diatur. Pengganti mendapat notifikasi dan tercatat di jadwal; tiket tidak dipindahkan otomatis. Jadwal resmi diatur di HRIS.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
@@ -183,6 +184,7 @@ function DayOffDialog({
         </DialogHeader>
 
         <div className="flex flex-col gap-4">
+          <OfficialScheduleNote />
           <fieldset className="flex flex-col gap-1.5">
             <legend className="mb-1.5 text-sm font-medium text-foreground">Hari libur *</legend>
             <div className="grid grid-cols-4 gap-1.5 sm:grid-cols-7">

@@ -737,13 +737,20 @@ model TechnicianLeave {
 /// One technician's day in the HRIS schedule (owner, 2026-12-26: leave comes
 /// from HRIS). A stored copy, so targets still work while HRIS is down. Only
 /// what the target needs: HRIS also says whether an absence is leave, sickness
-/// or permission, and that is not kept.
+/// or permission, and that is not kept. The shift's hours are kept for the
+/// schedule pages (owner, 2026-12-27): HRIS is where the schedule is set.
 model HrisScheduleDay {
   technician_id String
   technician    User     @relation(fields: [technician_id], references: [id], onDelete: Cascade)
   date          DateTime @db.Date
   /// work | off | absent | exited | not_joined (lib/hris/schedule.ts)
   kind          String   @db.VarChar(16)
+  /// Only on a working day, and only when HR has set a shift. Hours are WIB
+  /// "HH:mm"; an end at or before the start is the next day.
+  shift_name    String?  @db.VarChar(100)
+  shift_start   String?  @db.VarChar(5)
+  shift_end     String?  @db.VarChar(5)
+  half_day      Boolean  @default(false)
 
   @@id([technician_id, date])
 }

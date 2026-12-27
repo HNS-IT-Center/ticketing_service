@@ -2,7 +2,8 @@ import { Contact, Mail, MessageCircle } from "lucide-react";
 import { urlSort } from "@/lib/table-sort";
 import { db } from "@/lib/db";
 import { pickStores, requireStoreViewer } from "@/lib/store-scope-server";
-import { scheduleCell, shiftLabel, type ScheduleCell } from "@/lib/store-schedule";
+import { cellText, shiftLabel, type ResolvedCell, type ScheduleCell } from "@/lib/store-schedule";
+import { loadSchedule } from "@/lib/schedule-server";
 import { wibDayKey } from "@/lib/store-dashboard";
 import { waLink } from "@/lib/whatsapp";
 import { NoStores } from "@/components/toko/Sections";
@@ -26,23 +27,22 @@ const TODAY_STYLE: Record<ScheduleCell["kind"], string> = {
   covered: "border-tone-amber-border bg-tone-amber-bg text-tone-amber-fg",
   leave: "border-tone-red-border bg-tone-red-bg text-tone-red-fg",
   off: "border-border bg-muted text-muted-foreground",
+  inactive: "border-border bg-muted text-muted-foreground",
   unset: "border-dashed border-border bg-card text-muted-foreground",
 };
 
 function todayText(c: ScheduleCell): string {
   switch (c.kind) {
     case "shift":
-      return `Masuk · ${shiftLabel(c.shift)}`;
+      return `Masuk · ${cellText(c).main}${c.halfDay ? " · ½ hari" : ""}`;
     case "covering":
       return `Gantikan ${c.for}`;
     case "covered":
       return `Digantikan ${c.by}`;
-    case "leave":
-      return "Cuti";
-    case "off":
-      return "Libur";
     case "unset":
       return "Jadwal belum diatur";
+    default:
+      return cellText(c).main;
   }
 }
 
@@ -55,7 +55,7 @@ type Row = {
   email: string | null;
   shift: string | null;
   workDays: string[] | null;
-  today: ScheduleCell | null;
+  today: ResolvedCell | null;
   active: number;
 };
 
@@ -71,7 +71,6 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
   const { chosen, shown, ids } = pickStores(stores, params.store);
   // eslint-disable-next-line react-hooks/purity -- server component, read once
   const today = wibDayKey(Date.now());
-  const todayDate = new Date(`${today}T00:00:00Z`);
 
   const [technicians, supervisors] = await Promise.all([
     db.user.findMany({
@@ -102,25 +101,14 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
     }),
   ]);
   const techIds = technicians.map((t) => t.id);
-  const [leaves, overrides, activeCounts] = await Promise.all([
-    db.technicianLeave.findMany({ where: { technician_id: { in: techIds }, date: todayDate }, select: { technician_id: true, date: true, reason: true } }),
-    db.shiftOverride.findMany({
-      where: { date: todayDate, OR: [{ original_tech_id: { in: techIds } }, { override_tech_id: { in: techIds } }] },
-      select: { original_tech_id: true, override_tech_id: true, date: true, shift: true, original_tech: { select: { name: true } }, override_tech: { select: { name: true } } },
-    }),
+  const [schedule, activeCounts] = await Promise.all([
+    loadSchedule(technicians, [today]),
     db.ticket.groupBy({
       by: ["technician_id"],
       where: { technician_id: { in: techIds }, status: { in: ["waiting", "on_progress"] } },
       _count: { _all: true },
     }),
   ]);
-  const names = new Map<string, string>(technicians.map((t) => [t.id, t.name]));
-  for (const o of overrides) {
-    names.set(o.original_tech_id, o.original_tech.name);
-    names.set(o.override_tech_id, o.override_tech.name);
-  }
-  const leaveRows = leaves.map((l) => ({ technicianId: l.technician_id, day: today, reason: l.reason }));
-  const overrideRows = overrides.map((o) => ({ originalId: o.original_tech_id, overrideId: o.override_tech_id, day: today, shift: o.shift }));
   const active = new Map(activeCounts.map((a) => [a.technician_id, a._count._all]));
 
   const rows: Row[] = [
@@ -147,7 +135,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
         email: t.email,
         shift: t.shift,
         workDays,
-        today: scheduleCell({ id: t.id, name: t.name, shift: t.shift, workDays }, today, leaveRows, overrideRows, (id) => names.get(id) ?? "teknisi lain"),
+        today: schedule.resolved(t.id, today),
         active: active.get(t.id) ?? 0,
       };
     }),
@@ -198,7 +186,7 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
     },
     {
       key: "pattern",
-      header: "Jadwal mingguan",
+      header: "Jadwal mingguan (lokal)",
       mobileLabel: "Jadwal",
       cell: (r) =>
         r.role === "Kepala Toko" ? (
@@ -213,13 +201,14 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
         ),
     },
     {
-      key: "today", sortValue: (r) => r.today?.kind,
+      key: "today", sortValue: (r) => r.today?.cell.kind,
       header: "Hari ini",
       mobile: "badge",
       cell: (r) =>
         r.today ? (
-          <span className={cn("inline-flex w-fit rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap", TODAY_STYLE[r.today.kind])}>
-            {todayText(r.today)}
+          <span className={cn("inline-flex w-fit rounded-full border px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap", TODAY_STYLE[r.today.cell.kind])}>
+            {todayText(r.today.cell)}
+            {r.today.source === "local" && schedule.hrisInUse && r.today.cell.kind !== "unset" && <span className="ml-1 font-normal italic">(lokal)</span>}
           </span>
         ) : (
           <span className="text-xs text-muted-foreground">—</span>
@@ -269,7 +258,9 @@ export default async function StoreTeamPage({ searchParams }: { searchParams: Pr
         empty={<EmptyState icon={Contact} title="Belum ada user di toko ini" />}
       />
       <p className="text-xs text-muted-foreground">
-        Tiket aktif: tiket yang sedang menunggu atau dikerjakan. Jadwal mingguan diatur admin di data user; cuti dan tukar shift oleh koordinator.
+        Tiket aktif: tiket yang sedang menunggu atau dikerjakan. {schedule.hrisInUse
+          ? "Hari ini diambil dari HRIS; tanda (lokal) berarti hari ini belum ada di HRIS. Jadwal mingguan adalah catatan aplikasi ini."
+          : "Jadwal mingguan diatur admin di data user; cuti dan tukar shift oleh koordinator."}
       </p>
     </div>
   );

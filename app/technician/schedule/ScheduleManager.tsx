@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { OfficialScheduleNote } from "@/components/schedule/HrisNotes";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -119,6 +120,8 @@ export default function ScheduleManager({ technicians }: { technicians: Technici
           <DialogHeader>
             <DialogTitle className="text-lg font-semibold">{`Manage Schedule: ${selectedTech?.name || ""}`}</DialogTitle>
           </DialogHeader>
+
+          <OfficialScheduleNote />
 
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "leave" | "override")}>
             <TabsList className="w-full">

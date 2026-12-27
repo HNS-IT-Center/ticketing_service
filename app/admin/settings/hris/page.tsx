@@ -6,9 +6,13 @@ import { mayRunOwnerTools } from "@/lib/admin-roles";
 import { requestNow } from "@/lib/clock";
 import { currentMonth, monthRange } from "@/lib/reports/parts";
 import { loadOwnLeaveFactors } from "@/lib/day-off-server";
-import { daysOfMonth } from "@/lib/day-off";
+import { daysOfMonth, readWorkDays } from "@/lib/day-off";
 import { addMonths, canBeLocked, monthName } from "@/lib/hris/kpi-calendar";
-import { hrisLeaveShare, leaveDifferences } from "@/lib/hris/schedule";
+import { hrisLeaveShare, leaveDifferences, SCHEDULE_DAYS_AHEAD } from "@/lib/hris/schedule";
+import { loadSchedule } from "@/lib/schedule-server";
+import { wibDayKey } from "@/lib/store-dashboard";
+import { scheduleDifferences, shiftDays, type ScheduleDifference } from "@/lib/store-schedule";
+import { WEEKDAY_SHORT, weekdayOf } from "@/lib/day-off";
 import { isHrisConfigured, loadHrisDays, loadHrisSyncState } from "@/lib/hris/schedule-sync";
 import { loadFreeze } from "@/lib/hris/freeze-server";
 import type { LeaveShare } from "@/lib/reports/targets";
@@ -34,6 +38,7 @@ type Row = {
 
 const when = (d: Date) => d.toLocaleString("id-ID", { timeZone: "Asia/Jakarta", dateStyle: "medium", timeStyle: "short" });
 const dates = (days: string[]) => days.map((d) => Number(d.slice(8))).join(", ");
+const shortDay = (d: string) => `${WEEKDAY_SHORT[weekdayOf(d)]} ${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
 const share = (s: LeaveShare | undefined) => `${Math.round((s?.factor ?? 1) * 100)}%`;
 
 /**
@@ -54,7 +59,7 @@ export default async function HrisSchedulePage({ searchParams }: { searchParams:
 
   const [state, technicians] = await Promise.all([
     loadHrisSyncState(),
-    db.user.findMany({ where: { role: "Technician", is_active: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    db.user.findMany({ where: { role: "Technician", is_active: true }, select: { id: true, name: true, shift: true, work_days: true }, orderBy: { name: "asc" } }),
   ]);
   const ids = technicians.map((t) => t.id);
   const [year, mon] = month.split("-").map(Number);
@@ -83,6 +88,16 @@ export default async function HrisSchedulePage({ searchParams }: { searchParams:
   const unknown = rows.filter((r) => !r.known);
   const different = rows.filter((r) => r.onlyHere.length + r.onlyHris.length > 0);
   const incomplete = rows.filter((r) => r.known && !r.complete);
+
+  // The next two weeks, day by day: this app's schedule beside HRIS.
+  const firstDay = wibDayKey(now);
+  const ahead = Array.from({ length: SCHEDULE_DAYS_AHEAD }, (_, i) => shiftDays(firstDay, i));
+  const schedule = await loadSchedule(technicians, ahead);
+  const scheduleDiffs = scheduleDifferences(
+    technicians.flatMap((t) => ahead.map((day) => ({ technicianId: t.id, name: t.name, day, local: schedule.local(t.id, day), hris: schedule.hris(t.id, day) }))),
+  );
+  const noPattern = technicians.filter((t) => !readWorkDays(t.work_days));
+  const covered = technicians.some((t) => ahead.some((d) => schedule.hris(t.id, d)));
 
   const from = state?.use_from_month ?? "";
   const candidates = [...new Set([addMonths(current, -1), current, addMonths(current, 1), ...(from ? [from] : [])])].filter(canBeLocked).sort();
@@ -115,9 +130,16 @@ export default async function HrisSchedulePage({ searchParams }: { searchParams:
     },
   ];
 
+  const diffColumns: DataTableColumn<ScheduleDifference>[] = [
+    { key: "name", header: "Teknisi", mobile: "title", cell: (r) => <span className="font-semibold">{r.name}</span> },
+    { key: "days", header: "Tanggal", cell: (r) => r.days.map(shortDay).join(", ") },
+    { key: "local", header: "Jadwal lokal", cell: (r) => r.local },
+    { key: "hris", header: "Jadwal HRIS", cell: (r) => <span className="font-medium">{r.hris}</span> },
+  ];
+
   return (
     <div data-slot="admin-hris-schedule" className="flex flex-col gap-5">
-      <UsersAccessHeader active="hris" description="Cuti, sakit dan izin dari HRIS untuk menghitung target teknisi. Ditarik otomatis tiap jam." />
+      <UsersAccessHeader active="hris" description="Jadwal teknisi dari HRIS: jam kerja, libur, dan cuti untuk target. Ditarik otomatis tiap jam." />
 
       {!configured && (
         <Alert variant="warning">
@@ -159,9 +181,37 @@ export default async function HrisSchedulePage({ searchParams }: { searchParams:
         </Card>
       </div>
 
+      <section aria-labelledby="beda-jadwal" className="flex flex-col gap-3">
+        <h2 id="beda-jadwal" className="text-lg font-semibold">
+          Beda jadwal dengan HRIS, {SCHEDULE_DAYS_AHEAD} hari ke depan
+        </h2>
+        {!covered ? (
+          <p className="text-sm text-muted-foreground">Belum ada jadwal HRIS untuk hari-hari ini.</p>
+        ) : scheduleDiffs.length === 0 ? (
+          <Alert variant="success">
+            <CheckCircle2 aria-hidden />
+            <AlertDescription>Tidak ada beda pada teknisi yang jadwalnya ada di kedua aplikasi.</AlertDescription>
+          </Alert>
+        ) : (
+          <DataTable
+            columns={diffColumns}
+            rows={scheduleDiffs}
+            getRowKey={(r) => `${r.technicianId}-${r.days[0]}`}
+            caption="Beda jadwal lokal dengan HRIS"
+          />
+        )}
+        {noPattern.length > 0 && (
+          <p className="text-sm text-muted-foreground">Tidak dibandingkan karena jadwal lokalnya belum diatur: {noPattern.map((t) => t.name).join(", ")}.</p>
+        )}
+        <p className="text-xs text-muted-foreground">
+          Yang dipakai aplikasi ini adalah jadwal HRIS. Dibandingkan: masuk atau tidak, dan pagi atau siang; jam tidak dibandingkan karena jadwal lokal tidak
+          menyimpan jam. Tabel ini tidak mengubah apa pun.
+        </p>
+      </section>
+
       <section aria-labelledby="beda" className="flex flex-col gap-3">
         <h2 id="beda" className="text-lg font-semibold">
-          Perbandingan {monthName(month)}
+          Beda cuti untuk target, {monthName(month)}
         </h2>
         <FilterChips
           label="Bulan"

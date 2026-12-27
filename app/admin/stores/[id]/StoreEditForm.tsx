@@ -218,7 +218,7 @@ export default function StoreEditForm({
                       <div className="truncate text-sm font-semibold text-foreground">{a.technician.name}</div>
                       {a.technician.shift && (
                         <div className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
-                          <Clock aria-hidden="true" className="size-3" /> <span className="capitalize">{a.technician.shift}</span> shift
+                          <Clock aria-hidden="true" className="size-3" /> <span className="capitalize">{a.technician.shift}</span> shift (lokal)
                         </div>
                       )}
                     </div>

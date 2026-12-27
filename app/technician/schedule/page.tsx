@@ -9,6 +9,7 @@ import { requestNow } from "@/lib/clock";
 import { currentMonth } from "@/lib/reports/parts";
 import { usesHrisLeave } from "@/lib/hris/schedule-sync";
 import { DayOffBoard } from "@/components/schedule/DayOffBoard";
+import { OfficialScheduleNote } from "@/components/schedule/HrisNotes";
 
 export const metadata = { title: "Schedule Manager — HNS IT Center" };
 
@@ -50,6 +51,7 @@ export default async function SchedulePage() {
         title="Team Schedule Manager"
         description="Libur tetap dan pengganti, cuti, dan tukar shift untuk tim di toko kamu."
       />
+      <OfficialScheduleNote />
       {fromHris && (
         <Alert>
           <Info aria-hidden="true" />

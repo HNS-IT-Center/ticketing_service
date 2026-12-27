@@ -111,6 +111,14 @@ describe("scheduledDays", () => {
       }),
     ).toBe(2);
   });
+  it("takes a day HRIS has given as HRIS has it, and needs every day when there is no pattern", () => {
+    const base = { leave: new Set([days[0]]), swappedAway: none, swappedIn: none };
+    // On leave here, at work in HRIS; at work here, off in HRIS; the third day from the pattern.
+    const hris = new Map([[days[0], true], [days[1], false]]);
+    expect(scheduledDays(days.slice(0, 3), { ...base, workDays: ["Mon", "Tue", "Wed"], hris })).toBe(2);
+    expect(scheduledDays(days.slice(0, 2), { ...base, workDays: null, hris })).toBe(1);
+    expect(scheduledDays(days.slice(0, 3), { ...base, workDays: null, hris })).toBeNull();
+  });
   it("is null without a schedule", () => {
     expect(scheduledDays(days, { workDays: null, leave: none, swappedAway: none, swappedIn: none })).toBeNull();
   });

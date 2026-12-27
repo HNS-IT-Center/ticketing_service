@@ -1,4 +1,6 @@
 import { db } from "@/lib/db";
+import { requestNow } from "@/lib/clock";
+import { loadAwayToday } from "@/lib/schedule-server";
 import { isCatalogConfigured } from "@/lib/catalog/hns-data";
 import { isEcommerceConfigured } from "@/lib/ecommerce/quotes";
 import { PageHeader } from "@/components/app/PageHeader";
@@ -13,7 +15,7 @@ import { mayCreateUpgrade } from "@/lib/pc-build-quote/build-ticket";
  * `oldFormHref` stays available.
  */
 export default async function QuickCreate({ userId, role, oldFormHref }: { userId: string; role: string; oldFormHref: string }) {
-  const [storeLocations, technicians, sales, upgrades, myStores, me] = await Promise.all([
+  const [storeLocations, technicians, sales, upgrades, myStores, me, away] = await Promise.all([
     db.storeLocation.findMany({ where: { is_active: true }, select: { id: true, name: true, code: true }, orderBy: { name: "asc" } }),
     db.user.findMany({
       where: { role: "Technician", is_active: true },
@@ -28,6 +30,7 @@ export default async function QuickCreate({ userId, role, oldFormHref }: { userI
       orderBy: { store: { name: "asc" } },
     }),
     db.user.findUnique({ where: { id: userId }, select: { name: true } }),
+    loadAwayToday(requestNow()),
   ]);
 
   return (
@@ -44,6 +47,7 @@ export default async function QuickCreate({ userId, role, oldFormHref }: { userI
       <QuickTicketForm
         storeLocations={storeLocations}
         technicians={technicians}
+        away={away}
         sales={sales}
         upgrades={upgrades}
         myStores={myStores.map((a) => a.store)}

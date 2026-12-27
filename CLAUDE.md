@@ -1375,6 +1375,16 @@ Branch `feat/kpi-jadwal-hris` (on `chore/poin-jasa-desember`), not pushed. ⛔ M
 | KP5 | **Angka KPI Saya** (`/technician/kpi`) | ✅ local | This month and last, with the tickets behind the figures and what is missing on them. Bell `kpi_check` on the 1st and 3rd from 08.00 to every active technician |
 | KP6 | **Scheduled jobs** | ✅ local | `instrumentation.ts` → `lib/jobs`: a tick every 5 minutes in the one container. Production only; `JOBS_DISABLED=1` / `ENABLE_JOBS=1`. A once-only job claims a `JobRun` key in its own transaction |
 
+### SPRINT 2026-12-27 — shift hours from HRIS
+Branch `feat/jam-shift-hris` (on `feat/kpi-jadwal-hris`), not pushed. ⛔ Migration `20261227090000_hris_shift_hours` — run `scripts/vps-20261227090000_hris_shift_hours.sql` on the VPS after the KPI one and **before** `main`.
+
+| # | Task | Status | Notes |
+|---|------|--------|-------|
+| JS1 | **HRIS decides who is in, and when** | ✅ local | HRIS and owner: HRIS is the only place schedules are set; one way. `HrisScheduleDay` also keeps the shift's name, start, end (WIB `HH:mm`, end <= start = next day) and half day; unreadable hours are dropped, never the page. The pull reaches at least 14 days ahead. **One reader, `lib/schedule-server.ts`** (`loadSchedule`): per day, HRIS wins over the whole local day, local leave and swaps included; the local schedule only fills days HRIS never gave, marked "lokal". Used by Jadwal Teknisi, Daftar User, the technician's dashboard card; Dashboard Toko / Kinerja Teknisi count "per hari kerja" the same way, so those figures can move. Who covers whom is not in HRIS: the fixed replacement stays local, applied to HRIS days off. **Targets are untouched**: still the month picked in "Sumber cuti", and a month HRIS has only sent in part never cuts one |
+| JS2 | **Beda jadwal dengan HRIS** | ✅ local | On Pengguna & Akses → Jadwal HRIS, 14 days, display only. Compares in / not in and pagi / siang — not hours: this app stores none, and its own forms name different hours for the same shift. Same difference on several days = one row |
+| JS3 | **Not in today, beside the name** | ✅ local | Owner: a warning, not a refusal. `loadAwayToday` → "(libur)" / "(tidak masuk)" in the technician pickers (ticket page, all create forms) and the requests bell. Never says why someone is away |
+| JS4 | **Local forms stay** | ✅ local | `OfficialScheduleNote` on each: the official schedule is set in HRIS. Closing them is the owner's decision |
+
 ## 📋 BACKLOG — what is likely to come next
 
 Ordered roughly by how much is already decided.

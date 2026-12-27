@@ -2,6 +2,7 @@ import LinkQuoteButton from "@/components/pc-build/LinkQuoteButton";
 import { deviceTypeText, intakePhotoGuide, isBuildTicket } from "@/lib/pc-build-quote/build-ticket";
 import EditTicketButton from "@/components/tickets/EditTicketButton";
 import { requestNow } from "@/lib/clock";
+import { loadAwayToday } from "@/lib/schedule-server";
 import { loadTicketEdit } from "@/lib/ticket-edit-server";
 import { requireRole } from "@/lib/session";
 import { db } from "@/lib/db";
@@ -195,6 +196,7 @@ export default async function TechnicianTicketDetailPage({
 
   // The clock, read once for the request, for the RMA card's durations.
   const rmaNow = requestNow();
+  const away = isTeamLeader && ticket.status === "waiting" ? await loadAwayToday(rmaNow) : {};
   return (
     // ReplacedPartsPanel and ChargesPanel still carry legacy markup, so the
     // root keeps no data-slot (the UI-1 rule); every section brings its own.
@@ -379,6 +381,7 @@ export default async function TechnicianTicketDetailPage({
               salesUsers={salesUsers}
               assignmentRequests={ticket.assignment_requests}
               ticketStatus={ticket.status}
+              away={away}
             />
           )}
         </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hrisLeaveShare, leaveDifferences, matchPeople, readSchedulePage, scheduleRange, type HrisDay, type HrisDayKind } from "./schedule";
+import { hrisLeaveShare, leaveDifferences, matchPeople, readSchedulePage, scheduleRange, shiftHours, type HrisDay, type HrisDayKind } from "./schedule";
 import { scaleTarget, targetCutNote, type MonthTarget } from "@/lib/reports/targets";
 
 const user = { id: "h1", name: "BUDI KARYAWAN", email: "Budi@HNS.id", ssoSub: "s1" };
@@ -25,6 +25,28 @@ describe("readSchedulePage", () => {
     expect(read?.people[0].days.map((d) => d.kind)).toEqual(["off", "work", "off", "absent", "off", "exited", "not_joined"]);
     expect(read?.people[0]).toMatchObject({ ssoSub: "s1", email: "budi@hns.id" });
     expect(JSON.stringify(read)).not.toMatch(/BUDI|SICK/);
+  });
+
+  it("keeps the hours of a working day, and drops what it cannot read without refusing the page", () => {
+    const day = (n: number, over: object) => ({ date: `2027-01-0${n}`, status: "WORK", reason: null, halfDay: false, ...over });
+    const read = readSchedulePage(
+      page([
+        day(1, { shift: { name: " SHIFT PAGI ", start: "08:45", end: "18:00" } }),
+        day(2, { shift: { name: "Pagi", start: "08:45", end: "12:00" }, halfDay: true }),
+        day(3, { shift: null }),
+        day(4, { shift: { name: "X", start: "25:00", end: "18:00" } }),
+        day(5, { status: "OFF", reason: "WEEKLY_OFF", shift: { name: "X", start: "08:00", end: "17:00" } }),
+      ]),
+    );
+    expect(read?.people[0].days).toEqual([
+      { date: "2027-01-01", kind: "work", shift: { name: "SHIFT PAGI", start: "08:45", end: "18:00" } },
+      { date: "2027-01-02", kind: "work", shift: { name: "Pagi", start: "08:45", end: "12:00" }, halfDay: true },
+      { date: "2027-01-03", kind: "work" },
+      { date: "2027-01-04", kind: "work" },
+      { date: "2027-01-05", kind: "off" },
+    ]);
+    expect(shiftHours({ start: "08:45", end: "18:00" })).toBe("08:45–18:00");
+    expect(shiftHours({ start: "15:00", end: "00:00" })).toBe("15:00–00:00 (besok)");
   });
 
   it("refuses a page that is not the agreed shape", () => {
@@ -69,6 +91,8 @@ describe("scheduleRange", () => {
     expect(scheduleRange(Date.UTC(2027, 1, 4, 5))).toEqual({ from: "2027-01-04", to: "2027-02-28" });
     expect(scheduleRange(Date.UTC(2027, 1, 1, 5))).toEqual({ from: "2027-01-01", to: "2027-02-28" });
     expect(scheduleRange(Date.UTC(2027, 1, 6, 5))).toEqual({ from: "2027-02-01", to: "2027-02-28" });
+    // Late in the month, two weeks ahead reach into the next one.
+    expect(scheduleRange(Date.UTC(2027, 0, 27, 5))).toEqual({ from: "2027-01-01", to: "2027-02-10" });
     // 31 Jan 23:00 UTC is 1 February in WIB.
     expect(scheduleRange(Date.UTC(2027, 0, 31, 23))).toEqual({ from: "2027-01-01", to: "2027-02-28" });
   });

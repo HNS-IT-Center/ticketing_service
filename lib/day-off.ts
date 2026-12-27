@@ -108,10 +108,19 @@ export function leaveFactor(workDays: readonly Weekday[] | null, leaveDays: read
 
 // ── Who covers whom today ──────────────────────────────────────────────────
 
-export type CoverRule = { technicianId: string; technicianName: string; replacementId: string; workDays: readonly Weekday[] | null };
+export type CoverRule = { technicianId: string; technicianName: string; replacementId: string; replacementName?: string; workDays: readonly Weekday[] | null };
 
-/** The colleagues `userId` covers on `day`: their fixed replacement, on one of their days off. */
-export function coveringOn(userId: string, day: string, rules: readonly CoverRule[]): CoverRule[] {
+/**
+ * The colleagues `userId` covers on `day`: their fixed replacement, on one of
+ * their days off. `isOff` answers from HRIS where it knows the day; undefined
+ * falls back to the weekly pattern.
+ */
+export function coveringOn(
+  userId: string,
+  day: string,
+  rules: readonly CoverRule[],
+  isOff?: (technicianId: string, day: string) => boolean | undefined,
+): CoverRule[] {
   const weekday = weekdayOf(day);
-  return rules.filter((r) => r.replacementId === userId && (daysOffOf(r.workDays) ?? []).includes(weekday));
+  return rules.filter((r) => r.replacementId === userId && (isOff?.(r.technicianId, day) ?? (daysOffOf(r.workDays) ?? []).includes(weekday)));
 }

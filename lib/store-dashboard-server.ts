@@ -1,6 +1,8 @@
 import "server-only";
 import type { Role } from "@prisma/client";
 import { db } from "@/lib/db";
+import type { HrisDay } from "@/lib/hris/schedule";
+import { loadHrisDaysBetween } from "@/lib/hris/schedule-sync";
 import { EARNING_STATUS_LOG_FILTER } from "@/lib/kpi";
 import { isTimerPaused } from "@/lib/working-time";
 import { analyzeClaims } from "@/lib/rma/claim-analysis";
@@ -159,15 +161,16 @@ export async function loadStoreDashboard(storeIds: string[], period: Period, now
 
   const techIds = [...techs.keys()];
   const dayRange = { gte: new Date(`${period.fromDay}T00:00:00Z`), lte: new Date(`${period.toDay}T00:00:00Z`) };
-  const [leaves, swaps] = techIds.length
+  const [leaves, swaps, hrisDays] = techIds.length
     ? await Promise.all([
         db.technicianLeave.findMany({ where: { technician_id: { in: techIds }, date: dayRange }, select: { technician_id: true, date: true } }),
         db.shiftOverride.findMany({
           where: { date: dayRange, OR: [{ original_tech_id: { in: techIds } }, { override_tech_id: { in: techIds } }] },
           select: { original_tech_id: true, override_tech_id: true, date: true },
         }),
+        loadHrisDaysBetween(techIds, dayRange.gte, dayRange.lte),
       ])
-    : [[], []];
+    : [[], [], new Map<string, HrisDay[]>()];
 
   const technicianInputs = [...techs.values()].map((t) => ({
     id: t.id,
@@ -177,6 +180,7 @@ export async function loadStoreDashboard(storeIds: string[], period: Period, now
       leave: days(leaves.filter((l) => l.technician_id === t.id)),
       swappedAway: days(swaps.filter((s) => s.original_tech_id === t.id)),
       swappedIn: days(swaps.filter((s) => s.override_tech_id === t.id)),
+      hris: new Map((hrisDays.get(t.id) ?? []).map((d) => [d.date, d.kind === "work"])),
     },
   }));
 

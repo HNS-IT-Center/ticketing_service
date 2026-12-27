@@ -20,6 +20,8 @@ interface AssignmentRequest {
   id: string;
   status: string;
   created_at: string;
+  /** "libur" / "tidak masuk" when the schedule says they are not in today. */
+  away?: string | null;
   technician: { id: string; name: string };
   ticket: {
     id: string;
@@ -208,6 +210,7 @@ export default function RequestsBell() {
                       <span className="text-foreground">
                         👤 <strong>{req.technician.name}</strong> wants this ticket
                       </span>
+                      {req.away && <span className="text-xs font-semibold text-tone-amber-fg">Hari ini {req.away} menurut jadwal</span>}
                       <span className="text-xs">{new Date(req.created_at).toLocaleString()}</span>
                     </div>
 

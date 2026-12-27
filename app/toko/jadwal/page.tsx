@@ -2,7 +2,7 @@ import Link from "next/link";
 import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { db } from "@/lib/db";
 import { pickStores, requireStoreViewer } from "@/lib/store-scope-server";
-import { dayHeading, resolveWeek, scheduleCell, shiftDays, shiftLabel, type ScheduleCell } from "@/lib/store-schedule";
+import { dayHeading, resolveWeek, shiftDays, cellText, type ScheduleCell } from "@/lib/store-schedule";
 import { dayLabel, wibDayKey } from "@/lib/store-dashboard";
 import { NoStores } from "@/components/toko/Sections";
 import { PageHeader } from "@/components/app/PageHeader";
@@ -11,8 +11,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/native-select";
 import { FilterBar, FilterBarField } from "@/components/app/FilterBar";
 import { cn } from "@/lib/utils";
-import { coveringOn } from "@/lib/day-off";
-import { loadCoverRules, loadDayOffMembers, scheduleScopeFor } from "@/lib/day-off-server";
+import { loadSchedule } from "@/lib/schedule-server";
+import { loadDayOffMembers, scheduleScopeFor } from "@/lib/day-off-server";
 import { DayOffBoard } from "@/components/schedule/DayOffBoard";
 
 export const metadata = { title: "Jadwal Teknisi — HNS IT Center" };
@@ -25,29 +25,14 @@ const CELL_STYLE: Record<ScheduleCell["kind"], string> = {
   covered: "border-tone-amber-border bg-tone-amber-bg text-tone-amber-fg",
   leave: "border-tone-red-border bg-tone-red-bg text-tone-red-fg",
   off: "border-border bg-muted text-muted-foreground",
+  inactive: "border-border bg-muted text-muted-foreground",
   unset: "border-dashed border-border bg-card text-muted-foreground",
 };
 
-function cellText(c: ScheduleCell): { main: string; sub?: string } {
-  switch (c.kind) {
-    case "shift":
-      return { main: shiftLabel(c.shift), sub: c.covers?.length ? `ganti ${c.covers.join(", ")}` : undefined };
-    case "covering":
-      return { main: `${shiftLabel(c.shift)}`, sub: `gantikan ${c.for}` };
-    case "covered":
-      return { main: "Digantikan", sub: c.by };
-    case "leave":
-      return { main: "Cuti", sub: c.reason ?? undefined };
-    case "off":
-      return { main: "Libur", sub: c.by ? `diganti ${c.by}` : c.by === null ? "tanpa pengganti" : undefined };
-    case "unset":
-      return { main: "—" };
-  }
-}
-
 /**
- * The week of the kepala toko's technicians: shift per day, leave, and who
- * covers whom. Above it, the libur tetap board — editable by whoever holds
+ * The week of the kepala toko's technicians: hours per day, leave, and who
+ * covers whom — from HRIS, or this app's own schedule for a day HRIS has not
+ * given (marked "lokal"). Above it, the libur tetap board — editable by whoever holds
  * "Kelola jadwal teknisi" (lib/day-off-server.ts), read only otherwise. Leave
  * and swaps are set by the store coordinator in the technician portal.
  */
@@ -66,57 +51,16 @@ export default async function StoreSchedulePage({ searchParams }: { searchParams
     select: { id: true, name: true, shift: true, work_days: true },
     orderBy: { name: "asc" },
   });
-  const techIds = technicians.map((t) => t.id);
-  const range = { gte: new Date(`${days[0]}T00:00:00Z`), lte: new Date(`${days[6]}T00:00:00Z`) };
-  const [leaves, overrides, members, coverRules, scope] = await Promise.all([
-    db.technicianLeave.findMany({ where: { technician_id: { in: techIds }, date: range }, select: { technician_id: true, date: true, reason: true } }),
-    db.shiftOverride.findMany({
-      where: { date: range, OR: [{ original_tech_id: { in: techIds } }, { override_tech_id: { in: techIds } }] },
-      select: {
-        original_tech_id: true,
-        override_tech_id: true,
-        date: true,
-        shift: true,
-        original_tech: { select: { name: true } },
-        override_tech: { select: { name: true } },
-      },
-    }),
+  const [schedule, members, scope] = await Promise.all([
+    loadSchedule(technicians, days),
     loadDayOffMembers(ids),
-    loadCoverRules(techIds),
     scheduleScopeFor(session),
   ]);
-  const replacementName = new Map(members.map((m) => [m.id, m.replacement?.name ?? null]));
-  const cover = {
-    replacementOf: (id: string) => replacementName.get(id) ?? null,
-    coveringOn: (id: string, day: string) => coveringOn(id, day, coverRules).map((r) => r.technicianName),
-  };
-  const names = new Map<string, string>();
-  for (const t of technicians) names.set(t.id, t.name);
-  for (const o of overrides) {
-    names.set(o.original_tech_id, o.original_tech.name);
-    names.set(o.override_tech_id, o.override_tech.name);
-  }
-  const leaveRows = leaves.map((l) => ({ technicianId: l.technician_id, day: l.date.toISOString().slice(0, 10), reason: l.reason }));
-  const overrideRows = overrides.map((o) => ({
-    originalId: o.original_tech_id,
-    overrideId: o.override_tech_id,
-    day: o.date.toISOString().slice(0, 10),
-    shift: o.shift,
-  }));
   const rows = technicians.map((t) => ({
     tech: t,
-    cells: days.map((d) =>
-      scheduleCell(
-        { id: t.id, name: t.name, shift: t.shift, workDays: Array.isArray(t.work_days) ? (t.work_days as string[]) : null },
-        d,
-        leaveRows,
-        overrideRows,
-        (id) => names.get(id) ?? "teknisi lain",
-        cover,
-      ),
-    ),
+    cells: days.map((d) => schedule.resolved(t.id, d)),
   }));
-  const anyUnset = rows.some((r) => r.cells.some((c) => c.kind === "unset"));
+  const anyUnset = rows.some((r) => r.cells.some((c) => c.cell.kind === "unset"));
 
   const href = (week: string) => {
     const q = new URLSearchParams({ week });
@@ -171,7 +115,7 @@ export default async function StoreSchedulePage({ searchParams }: { searchParams
           {rows.length === 0 ? (
             <p className="text-sm text-muted-foreground">Belum ada teknisi di toko ini.</p>
           ) : (
-            <table className="w-full min-w-[44rem] border-separate border-spacing-1 text-sm">
+            <table className="w-full min-w-[60rem] border-separate border-spacing-1 text-sm">
               <caption className="sr-only">Jadwal teknisi per hari</caption>
               <thead>
                 <tr>
@@ -199,20 +143,24 @@ export default async function StoreSchedulePage({ searchParams }: { searchParams
                     <th scope="row" className="px-2 py-1 text-left font-semibold text-foreground">
                       {r.tech.name}
                     </th>
-                    {r.cells.map((c, i) => {
+                    {r.cells.map(({ cell: c, source }, i) => {
+                      const marked = source === "local" && schedule.hrisInUse && c.kind !== "unset";
                       const t = cellText(c);
                       return (
                         <td
                           key={days[i]}
-                          title={t.sub ? `${t.main} — ${t.sub}` : t.main}
+                          title={[t.main, t.sub, marked ? "jadwal lokal" : null].filter(Boolean).join(" — ")}
                           className={cn(
                             "h-14 rounded-md border px-1.5 py-1 text-center align-middle",
                             CELL_STYLE[c.kind === "shift" && c.covers?.length ? "covering" : c.kind],
                             days[i] === today && "ring-2 ring-primary/40",
                           )}
                         >
-                          <span className="block text-xs font-semibold">{t.main}</span>
-                          {t.sub && <span className="block truncate text-[0.6875rem]">{t.sub}</span>}
+                          <span className="block text-xs font-semibold">{t.main.split(" (").map((part, n) => (
+                            <span key={part} className="block whitespace-nowrap">{n ? `(${part}` : part}</span>
+                          ))}</span>
+                          {t.sub && <span className="mx-auto line-clamp-2 block max-w-32 text-[0.6875rem]">{t.sub}</span>}
+                          {marked && <span className="block text-[0.625rem] italic opacity-80">lokal</span>}
                         </td>
                       );
                     })}
@@ -227,10 +175,10 @@ export default async function StoreSchedulePage({ searchParams }: { searchParams
       <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground" aria-label="Keterangan">
         {(
           [
-            ["shift", "Masuk (Pagi / Siang)"],
+            ["shift", "Masuk"],
             ["covering", "Menggantikan teknisi lain"],
             ["covered", "Digantikan teknisi lain"],
-            ["leave", "Cuti"],
+            ["leave", "Cuti / izin"],
             ["off", "Libur"],
           ] as const
         ).map(([k, label]) => (
@@ -240,6 +188,11 @@ export default async function StoreSchedulePage({ searchParams }: { searchParams
           </li>
         ))}
       </ul>
+      <p className="text-sm text-muted-foreground">
+        {schedule.hrisInUse
+          ? "Jadwal dari HRIS, diperbarui tiap jam. Tanda “lokal”: hari itu belum ada di HRIS, jadi memakai jadwal aplikasi ini."
+          : "Memakai jadwal lokal aplikasi ini; HRIS belum tersambung."}
+      </p>
       {anyUnset && (
         <p className="text-sm text-muted-foreground">
           &ldquo;—&rdquo; = hari kerja teknisi ini belum diatur. Admin mengaturnya di Data Master → Users (shift dan hari kerja).

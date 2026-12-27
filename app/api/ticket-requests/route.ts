@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/session";
 import { db } from "@/lib/db";
+import { loadAwayToday } from "@/lib/schedule-server";
 import { logActivity } from "@/lib/activity";
 import {
   canActOnAssignmentRequest,
@@ -75,7 +76,9 @@ export async function GET() {
     canActOnAssignmentRequest(authority, r.ticket.store_location_id),
   );
 
-  return NextResponse.json(visible);
+  // Who is not in today, beside their name; it stops nothing.
+  const away = visible.length ? await loadAwayToday(Date.now()) : {};
+  return NextResponse.json(visible.map((r) => ({ ...r, away: away[r.technician.id] ?? null })));
 }
 
 // POST — accept or reject a request

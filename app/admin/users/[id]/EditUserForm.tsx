@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { OfficialScheduleNote } from "@/components/schedule/HrisNotes";
 import { Textarea } from "@/components/ui/textarea";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -121,6 +122,7 @@ export default function EditUserForm({ user, roles }: { user: User; roles: RoleO
               <CardTitle className="font-semibold">Technician Configuration</CardTitle>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
+              <OfficialScheduleNote />
               <FormField label="Shift" htmlFor="eu-shift" className="sm:max-w-xs">
                 <NativeSelect id="eu-shift" name="shift" defaultValue={user.shift || ""}>
                   <option value="">No shift</option>

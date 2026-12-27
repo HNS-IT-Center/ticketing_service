@@ -1,5 +1,7 @@
 import { requirePage } from "@/lib/page-access";
 import { db } from "@/lib/db";
+import { requestNow } from "@/lib/clock";
+import { loadAwayToday } from "@/lib/schedule-server";
 import { requireRole } from "@/lib/session";
 import { mayCreateUpgrade } from "@/lib/pc-build-quote/build-ticket";
 import CreateTicketForm from "@/app/technician/tickets/create/CreateTicketForm";
@@ -33,6 +35,8 @@ export default async function RmaCreateTicketPage() {
     db.upgrade.findMany(),
   ]);
 
+  const away = await loadAwayToday(requestNow());
+
   return (
     <div data-slot="create-ticket-page" className="flex flex-col gap-6">
       <PageHeader
@@ -43,6 +47,7 @@ export default async function RmaCreateTicketPage() {
       <CreateTicketForm
         storeLocations={storeLocations}
         technicians={technicians}
+        away={away}
         sales={sales}
         upgrades={upgrades}
         catalogEnabled={isCatalogConfigured()}

@@ -217,6 +217,8 @@ export type Schedule = {
   /** Days swapped away to someone else, and days taken over from someone. */
   swappedAway: ReadonlySet<string>;
   swappedIn: ReadonlySet<string>;
+  /** Days HRIS has given: at work or not. Wins over everything above. */
+  hris?: ReadonlyMap<string, boolean>;
 };
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -224,14 +226,21 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 /**
  * The days a technician was due in, among `days`: their work days, less leave
  * and shifts given away, plus shifts taken over. Null when they have no
- * schedule — the caller then has no fair denominator and says so.
+ * schedule — the caller then has no fair denominator and says so. A day HRIS
+ * has given counts as HRIS has it; half a day is a day.
  */
 export function scheduledDays(days: readonly string[], schedule: Schedule): number | null {
-  if (!schedule.workDays || schedule.workDays.length === 0) return null;
+  const pattern = schedule.workDays?.length ? schedule.workDays : null;
+  if (!pattern && !(days.length && days.every((d) => schedule.hris?.has(d)))) return null;
   let n = 0;
   for (const d of days) {
+    const known = schedule.hris?.get(d);
+    if (known !== undefined) {
+      if (known) n++;
+      continue;
+    }
     const weekday = WEEKDAYS[new Date(`${d}T00:00:00Z`).getUTCDay()];
-    const due = schedule.workDays.includes(weekday) && !schedule.leave.has(d) && !schedule.swappedAway.has(d);
+    const due = pattern!.includes(weekday) && !schedule.leave.has(d) && !schedule.swappedAway.has(d);
     if (due || schedule.swappedIn.has(d)) n++;
   }
   return n;

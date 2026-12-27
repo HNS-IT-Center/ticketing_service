@@ -1,5 +1,6 @@
 "use client";
 
+import { TechnicianAwayNote } from "@/components/schedule/HrisNotes";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
@@ -38,6 +39,8 @@ import { cn } from "@/lib/utils";
 type Props = {
   storeLocations: { id: string; name: string; code: string }[];
   technicians: { id: string; name: string; store_assignments: { store_id: string }[] }[];
+  /** Technicians not in today (lib/schedule-server.ts `loadAwayToday`). */
+  away: Record<string, string>;
   sales: { id: string; name: string }[];
   upgrades: { id: string; name: string }[];
   /**
@@ -163,6 +166,7 @@ async function uploadTemp(files: File[]): Promise<string[] | null> {
 export default function QuickTicketForm({
   storeLocations,
   technicians,
+  away,
   sales,
   upgrades,
   myStores,
@@ -879,10 +883,11 @@ export default function QuickTicketForm({
                   {technicians
                     .filter((t) => t.id !== currentUserId && (!storeLocationId || t.store_assignments.some((a) => a.store_id === storeLocationId)))
                     .map((t) => (
-                      <option key={t.id} value={t.id}>{t.name}</option>
+                      <option key={t.id} value={t.id}>{t.name}{away[t.id] ? ` (${away[t.id]})` : ""}</option>
                     ))}
                 </NativeSelect>
               )}
+              {assignee === "other" && <TechnicianAwayNote name={technicians.find((t) => t.id === technicianId)?.name} away={away[technicianId]} />}
             </Group>
             {!isBuild && salesId && (
               <FormField label="Sales" htmlFor={`${uid}-sales`} hint="(opsional)">

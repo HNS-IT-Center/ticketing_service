@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { OfficialScheduleNote } from "@/components/schedule/HrisNotes";
 import { Textarea } from "@/components/ui/textarea";
 import type { RoleOption } from "@/lib/access-roles";
 
@@ -90,6 +91,7 @@ export default function CreateUserForm({ roles }: { roles: RoleOption[] }) {
             <CardTitle className="font-semibold">Technician Configuration</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
+            <OfficialScheduleNote />
             <div className="grid gap-4 sm:grid-cols-2">
               <FormField label="Shift" htmlFor="cu-shift">
                 <NativeSelect id="cu-shift" name="shift">

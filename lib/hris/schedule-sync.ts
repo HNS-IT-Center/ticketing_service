@@ -81,7 +81,15 @@ export async function syncHrisSchedule(now: number): Promise<SyncResult> {
     });
     const matched = matchPeople(technicians.map((t) => ({ id: t.id, email: t.email, ssoSub: t.sso_sub })), fetched.people);
     const rows = [...matched].flatMap(([technician_id, p]) =>
-      p.days.map((d) => ({ technician_id, date: new Date(`${d.date}T00:00:00Z`), kind: d.kind as string })),
+      p.days.map((d) => ({
+        technician_id,
+        date: new Date(`${d.date}T00:00:00Z`),
+        kind: d.kind as string,
+        shift_name: d.shift?.name ?? null,
+        shift_start: d.shift?.start ?? null,
+        shift_end: d.shift?.end ?? null,
+        half_day: d.halfDay ?? false,
+      })),
     );
     await db.$transaction([
       ...[...matched].flatMap(([technician_id, p]) =>
@@ -126,18 +134,28 @@ export async function usesHrisLeave(month: string): Promise<boolean> {
 
 /** The stored days of these technicians in a month. Someone HRIS does not know is absent from the map. */
 export async function loadHrisDays(technicianIds: string[], month: string): Promise<Map<string, HrisDay[]>> {
+  const [y, m] = month.split("-").map(Number);
+  return loadHrisDaysBetween(technicianIds, new Date(Date.UTC(y, m - 1, 1)), new Date(Date.UTC(y, m, 0)));
+}
+
+/** The same between two dates, both included. */
+export async function loadHrisDaysBetween(technicianIds: string[], from: Date, to: Date): Promise<Map<string, HrisDay[]>> {
   const out = new Map<string, HrisDay[]>();
   if (technicianIds.length === 0) return out;
-  const [y, m] = month.split("-").map(Number);
   const rows = await db.hrisScheduleDay.findMany({
-    where: { technician_id: { in: technicianIds }, date: { gte: new Date(Date.UTC(y, m - 1, 1)), lt: new Date(Date.UTC(y, m, 1)) } },
+    where: { technician_id: { in: technicianIds }, date: { gte: from, lte: to } },
     orderBy: { date: "asc" },
   });
   for (const r of rows) {
     const kind = readKind(r.kind);
     if (!kind) continue;
     const list = out.get(r.technician_id) ?? [];
-    list.push({ date: r.date.toISOString().slice(0, 10), kind });
+    list.push({
+      date: r.date.toISOString().slice(0, 10),
+      kind,
+      ...(r.shift_start && r.shift_end ? { shift: { name: r.shift_name, start: r.shift_start, end: r.shift_end } } : {}),
+      ...(r.half_day ? { halfDay: true } : {}),
+    });
     out.set(r.technician_id, list);
   }
   return out;

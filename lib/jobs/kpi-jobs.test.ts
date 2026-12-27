@@ -32,7 +32,7 @@ function januaryDays(absent: string[]) {
   return Array.from({ length: 31 }, (_, i) => {
     const date = `2027-01-${String(i + 1).padStart(2, "0")}`;
     if (absent.includes(date)) return { date, status: "ABSENT", reason: "SICK" };
-    return new Date(`${date}T00:00:00Z`).getUTCDay() === 0 ? { date, status: "OFF", reason: "WEEKLY_OFF" } : { date, status: "WORK", reason: null };
+    return new Date(`${date}T00:00:00Z`).getUTCDay() === 0 ? { date, status: "OFF", reason: "WEEKLY_OFF" } : { date, status: "WORK", reason: null, shift: { name: "SHIFT PAGI", start: "08:45", end: "18:00" }, halfDay: false };
   });
 }
 const answer = (absent: string[], over: object = {}) => ({
@@ -106,12 +106,14 @@ describe("the pull", () => {
     respond(answer(["2027-01-05"]));
     expect(await syncHrisSchedule(NOW)).toMatchObject({ ok: true, matched: 1 });
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("http://hris.test/api/v1/schedule?from=2027-01-01&to=2027-01-31&page=1");
+    expect(url).toBe("http://hris.test/api/v1/schedule?from=2027-01-01&to=2027-02-03&page=1");
     expect(init.headers.Authorization).toBe("Bearer hris_test");
     const stored = await kinds(ids.ani);
     expect(stored).toHaveLength(31);
     expect(stored[4]).toBe("absent");
     expect(await kinds(ids.budi)).toEqual([]);
+    const [monday] = await db.hrisScheduleDay.findMany({ where: { technician_id: ids.ani, date: new Date("2027-01-04T00:00:00Z") } });
+    expect(monday).toMatchObject({ shift_name: "SHIFT PAGI", shift_start: "08:45", shift_end: "18:00", half_day: false });
   });
 
   it("replaces a corrected day, and keeps the last copy when the answer is bad or HRIS is down", async () => {

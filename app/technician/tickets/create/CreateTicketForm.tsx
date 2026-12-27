@@ -1,5 +1,6 @@
 "use client";
 
+import { TechnicianAwayNote } from "@/components/schedule/HrisNotes";
 import { useId, useState, useTransition } from "react";
 import { createTicketAction } from "@/app/actions/tickets";
 import { AlertCircle, ChevronLeft, ChevronRight, Check, History, Laptop, Loader2, Monitor, Printer, Settings, Cpu } from "lucide-react";
@@ -30,6 +31,8 @@ import { isHandledActionError } from "@/lib/navigation-signal";
 type Props = {
   storeLocations: { id: string; name: string; code: string }[];
   technicians: { id: string; name: string; store_assignments: { store_id: string }[] }[];
+  /** Technicians not in today (lib/schedule-server.ts `loadAwayToday`). */
+  away?: Record<string, string>;
   sales: { id: string; name: string }[];
   upgrades: { id: string; name: string }[];
   defaultStoreLocationId?: string;
@@ -187,7 +190,7 @@ function Uploading({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function CreateTicketForm({ storeLocations, technicians, sales, upgrades, defaultStoreLocationId, catalogEnabled = false, quoteApiEnabled = false, allowUpgrade = true }: Props) {
+export default function CreateTicketForm({ storeLocations, technicians, away = {}, sales, upgrades, defaultStoreLocationId, catalogEnabled = false, quoteApiEnabled = false, allowUpgrade = true }: Props) {
   const [step, setStep] = useState(1);
   const uid = useId();
   const router = useRouter();
@@ -647,8 +650,9 @@ export default function CreateTicketForm({ storeLocations, technicians, sales, u
                     <option value="">(Assign Later)</option>
                     {technicians
                       .filter(t => !storeLocationId || t.store_assignments.some(sa => sa.store_id === storeLocationId))
-                      .map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+                      .map(t => <option key={t.id} value={t.id}>{t.name}{away[t.id] ? ` (${away[t.id]})` : ""}</option>)}
                   </NativeSelect>
+                  <TechnicianAwayNote name={technicians.find((t) => t.id === technicianId)?.name} away={away[technicianId]} />
                 </FormField>
                 <FormField label="Assign Sales" htmlFor={`${uid}-sales`}>
                   <NativeSelect id={`${uid}-sales`} value={salesId} onChange={e => setSalesId(e.target.value)}>

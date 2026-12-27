@@ -13,7 +13,10 @@
 import type { LeaveShare } from "@/lib/reports/targets";
 
 export type HrisDayKind = "work" | "off" | "absent" | "exited" | "not_joined";
-export type HrisDay = { date: string; kind: HrisDayKind };
+/** WIB hours "HH:mm"; an end at or before the start is the next day. */
+export type HrisShift = { name: string | null; start: string; end: string };
+/** `shift` only on a working day, and absent when HR has not set one. */
+export type HrisDay = { date: string; kind: HrisDayKind; shift?: HrisShift; halfDay?: boolean };
 /** Someone in the feed. Their name and the kind of absence are dropped on arrival. */
 export type HrisPerson = { ssoSub: string | null; email: string | null; days: HrisDay[] };
 
@@ -39,6 +42,23 @@ function dayKind(status: unknown, reason: unknown): HrisDayKind | null {
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const text = (v: unknown): string | null => (typeof v === "string" && v.trim() ? v.trim() : null);
 
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * A working day's hours. Hours that cannot be read are left out instead of
+ * refusing the page: the kind of day decides the KPI, the hours are for display.
+ */
+function readShift(v: unknown): HrisShift | undefined {
+  if (!isRecord(v) || typeof v.start !== "string" || typeof v.end !== "string") return undefined;
+  if (!HHMM.test(v.start) || !HHMM.test(v.end)) return undefined;
+  return { name: text(v.name)?.slice(0, 100) ?? null, start: v.start, end: v.end };
+}
+
+/** "08:45–18:00"; "15:00–00:00 (besok)" when it ends the next day. */
+export function shiftHours(s: { start: string; end: string }): string {
+  return `${s.start}–${s.end}${s.end <= s.start ? " (besok)" : ""}`;
+}
+
 export type SchedulePage = { people: HrisPerson[]; hasMore: boolean; total: number };
 
 /** One page of the answer, or null when it is not the shape agreed: a page is taken whole or not at all. */
@@ -56,7 +76,8 @@ export function readSchedulePage(body: unknown): SchedulePage | null {
       const kind = dayKind(d.status, d.reason);
       if (!kind || seen.has(d.date)) return null;
       seen.add(d.date);
-      days.push({ date: d.date, kind });
+      const shift = kind === "work" ? readShift(d.shift) : undefined;
+      days.push({ date: d.date, kind, ...(shift ? { shift } : {}), ...(kind === "work" && d.halfDay === true ? { halfDay: true } : {}) });
     }
     people.push({ ssoSub: text(row.user.ssoSub), email: text(row.user.email)?.toLowerCase() ?? null, days });
   }
@@ -93,9 +114,11 @@ const key = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 /** HRIS serves at most this many days back. */
 export const HRIS_MAX_DAYS_BACK = 31;
+/** The schedule pages look at least this far ahead. */
+export const SCHEDULE_DAYS_AHEAD = 14;
 
 /**
- * What to ask for: this month to its end, plus last month while it can still
+ * What to ask for: this month to its end (and at least two weeks ahead), plus last month while it can still
  * change (until it is locked on the 5th) — as far back as HRIS allows. Days
  * already stored and no longer served stay as they were.
  */
@@ -104,7 +127,7 @@ export function scheduleRange(now: number): { from: string; to: string } {
   const [y, m, d] = [wib.getUTCFullYear(), wib.getUTCMonth(), wib.getUTCDate()];
   const start = Date.UTC(y, d <= 5 ? m - 1 : m, 1);
   const oldest = Date.UTC(y, m, d) - HRIS_MAX_DAYS_BACK * DAY_MS;
-  return { from: key(Math.max(start, oldest)), to: key(Date.UTC(y, m + 1, 0)) };
+  return { from: key(Math.max(start, oldest)), to: key(Math.max(Date.UTC(y, m + 1, 0), Date.UTC(y, m, d + SCHEDULE_DAYS_AHEAD))) };
 }
 
 /** The share of a month's target that applies, by the shared rule above. */

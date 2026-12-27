@@ -2,6 +2,7 @@ import LinkQuoteButton from "@/components/pc-build/LinkQuoteButton";
 import { deviceTypeText, intakePhotoGuide, isBuildTicket } from "@/lib/pc-build-quote/build-ticket";
 import { requirePage } from "@/lib/page-access";
 import { requestNow } from "@/lib/clock";
+import { loadAwayToday } from "@/lib/schedule-server";
 import { inScope, storeScopeFor } from "@/lib/store-scope-server";
 import { ReadOnlyTicketView } from "@/components/tickets/ReadOnlyTicketView";
 import EditTicketButton from "@/components/tickets/EditTicketButton";
@@ -208,6 +209,7 @@ export default async function AdminTicketDetailPage({
 
   // The clock, read once for the request, for the RMA card's durations.
   const rmaNow = requestNow();
+  const away = isAdmin && ticket.status === "waiting" ? await loadAwayToday(rmaNow) : {};
   return (
     <div data-slot="admin-ticket-detail" className="flex flex-col gap-6">
       <BackButton fallback="/admin/tickets" className="-mb-3" />
@@ -447,6 +449,7 @@ export default async function AdminTicketDetailPage({
                 salesUsers={salesUsers}
                 assignmentRequests={ticket.assignment_requests}
                 ticketStatus={ticket.status}
+                away={away}
               />
             </div>
           )}

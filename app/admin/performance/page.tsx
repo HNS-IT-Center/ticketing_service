@@ -355,7 +355,7 @@ export default async function AdminPerformancePage({
     },
     {
       key: "shift", sortValue: (p) => p.shift,
-      header: "Shift",
+      header: "Shift (lokal)",
       // Shift and Active give way first on a narrow desktop; the phone card keeps them.
       className: "hidden whitespace-nowrap xl:table-cell",
       cell: (p) => <span className="capitalize">{p.shift ?? "—"}</span>,

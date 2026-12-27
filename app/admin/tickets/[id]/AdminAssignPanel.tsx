@@ -9,6 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/native-select";
+import { TechnicianAwayNote } from "@/components/schedule/HrisNotes";
 import { errorOf } from "@/lib/action-result";
 
 interface Props {
@@ -19,6 +20,8 @@ interface Props {
   salesUsers: { id: string; name: string }[];
   assignmentRequests?: { id: string; technician_id: string; technician: { name: string }; status: string }[];
   ticketStatus?: string;
+  /** Technicians not in today (lib/schedule-server.ts `loadAwayToday`). */
+  away?: Record<string, string>;
 }
 
 export default function AdminAssignPanel({
@@ -29,6 +32,7 @@ export default function AdminAssignPanel({
   salesUsers,
   assignmentRequests = [],
   ticketStatus = "waiting",
+  away = {},
 }: Props) {
   const [techId, setTechId] = useState(currentTechnicianId || "");
   const [saleId, setSaleId] = useState(currentSalesId || "");
@@ -94,9 +98,10 @@ export default function AdminAssignPanel({
             <NativeSelect id="assign-technician" value={techId} onChange={(e) => setTechId(e.target.value)}>
               <option value="">— Unassigned —</option>
               {technicians.map((t) => (
-                <option key={t.id} value={t.id}>{t.name}</option>
+                <option key={t.id} value={t.id}>{t.name}{away[t.id] ? ` (${away[t.id]})` : ""}</option>
               ))}
             </NativeSelect>
+            <TechnicianAwayNote name={technicians.find((t) => t.id === techId)?.name} away={away[techId]} />
           </FormField>
         )}
 

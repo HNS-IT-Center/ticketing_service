@@ -3,13 +3,17 @@
  * which shift, who is on leave and who covers whom. Pure; days are WIB keys
  * ("YYYY-MM-DD"), and a stored @db.Date reads as its UTC date.
  */
+import { shiftHours, type HrisDay } from "@/lib/hris/schedule";
 import { wibDayKey } from "@/lib/store-dashboard";
 
 export type ScheduleCell =
-  | { kind: "shift"; shift: string | null; covers?: string[] }
+  /** `hours`, `name` and `halfDay` only from HRIS. */
+  | { kind: "shift"; shift: string | null; covers?: string[]; hours?: string; name?: string | null; halfDay?: boolean }
   /** `by`: the fixed replacement's name, null = none set, absent = not looked up. */
   | { kind: "off"; by?: string | null }
   | { kind: "leave"; reason: string | null }
+  /** Before they joined or after they left, says HRIS. */
+  | { kind: "inactive" }
   | { kind: "covered"; by: string }
   | { kind: "covering"; for: string; shift: string | null }
   | { kind: "unset" };
@@ -87,4 +91,111 @@ export function scheduleCell(
   const weekday = WEEKDAYS[new Date(`${day}T00:00:00Z`).getUTCDay()];
   if (!tech.workDays.includes(weekday)) return dayOff ? { kind: "off", by: dayOff.replacementOf(tech.id) } : { kind: "off" };
   return covers.length ? { kind: "shift", shift: tech.shift, covers } : { kind: "shift", shift: tech.shift };
+}
+
+// ── The schedule set in HRIS ───────────────────────────────────────────────
+
+/**
+ * Where a day comes from (owner, 2026-12-27): HRIS wherever it has given that
+ * day; this app's own schedule only where it never has, and marked as such.
+ */
+export type DaySource = "hris" | "local";
+export type ResolvedCell = { cell: ScheduleCell; source: DaySource };
+
+/** Replaces the whole local day, its leave and swaps included. Who covers whom is not in HRIS, so that stays from here. */
+export function resolveCell(local: ScheduleCell, day: HrisDay | undefined, cover?: { by?: string | null; covers?: string[] }): ResolvedCell {
+  if (!day) return { cell: local, source: "local" };
+  return { cell: hrisCell(day, cover), source: "hris" };
+}
+
+function hrisCell(day: HrisDay, cover?: { by?: string | null; covers?: string[] }): ScheduleCell {
+  switch (day.kind) {
+    case "work":
+      return {
+        kind: "shift",
+        shift: null,
+        ...(day.shift ? { hours: shiftHours(day.shift), name: day.shift.name } : {}),
+        ...(day.halfDay ? { halfDay: true } : {}),
+        ...(cover?.covers?.length ? { covers: cover.covers } : {}),
+      };
+    case "off":
+      return cover && "by" in cover ? { kind: "off", by: cover.by } : { kind: "off" };
+    case "absent":
+      return { kind: "leave", reason: null };
+    case "exited":
+    case "not_joined":
+      return { kind: "inactive" };
+    default: {
+      const _exhaustive: never = day.kind;
+      return _exhaustive;
+    }
+  }
+}
+
+/** A cell in words: one line, and a smaller one under it. */
+export function cellText(c: ScheduleCell): { main: string; sub?: string } {
+  switch (c.kind) {
+    case "shift": {
+      const sub = [c.halfDay ? "½ hari" : null, c.name, c.covers?.length ? `ganti ${c.covers.join(", ")}` : null].filter(Boolean).join(" · ");
+      return { main: c.hours ?? shiftLabel(c.shift), sub: sub || undefined };
+    }
+    case "covering":
+      return { main: shiftLabel(c.shift), sub: `gantikan ${c.for}` };
+    case "covered":
+      return { main: "Digantikan", sub: c.by };
+    case "leave":
+      return { main: "Cuti / izin", sub: c.reason ?? undefined };
+    case "inactive":
+      return { main: "Tidak aktif" };
+    case "off":
+      return { main: "Libur", sub: c.by ? `diganti ${c.by}` : c.by === null ? "tanpa pengganti" : undefined };
+    case "unset":
+      return { main: "—" };
+  }
+}
+
+/** Whether someone is at work in this cell; null when nothing says. */
+export function isAtWork(c: ScheduleCell): boolean | null {
+  return c.kind === "unset" ? null : c.kind === "shift" || c.kind === "covering";
+}
+
+/** Why someone is not in, short enough to put after their name; null when they are in or nothing says. */
+export function awayLabel(c: ScheduleCell): string | null {
+  if (isAtWork(c) !== false) return null;
+  return c.kind === "off" ? "libur" : "tidak masuk";
+}
+
+// ── Beda jadwal dengan HRIS ────────────────────────────────────────────────
+
+export type DayComparison = { technicianId: string; name: string; day: string; local: ScheduleCell; hris: HrisDay | undefined };
+export type ScheduleDifference = { technicianId: string; name: string; local: string; hris: string; days: string[] };
+
+/**
+ * The days the two schedules disagree on: in against not in, or morning
+ * against noon. Hours are not compared — this app never held them exactly (its
+ * forms name different ones for the same shift). The same difference on several
+ * days is one row, so a wrong weekly pattern reads as one thing to settle.
+ */
+export function scheduleDifferences(rows: readonly DayComparison[]): ScheduleDifference[] {
+  const out = new Map<string, ScheduleDifference>();
+  for (const r of rows) {
+    if (!r.hris) continue;
+    const here = isAtWork(r.local);
+    if (here === null) continue;
+    const theirs = hrisCell(r.hris);
+    if (here === isAtWork(theirs)) {
+      if (!here || r.hris.halfDay || !r.hris.shift) continue;
+      const own = r.local.kind === "shift" || r.local.kind === "covering" ? r.local.shift : null;
+      if (!own || own === (r.hris.shift.start < "12:00" ? "morning" : "noon")) continue;
+    }
+    // The local leave's reason stays out: it is nobody's business on this page.
+    const local = r.local.kind === "leave" ? "Cuti / izin" : r.local.kind === "covered" ? "Digantikan" : cellText(r.local).main;
+    const t = cellText(theirs);
+    const hris = isAtWork(theirs) ? (t.main === "Masuk" ? t.main : `Masuk ${t.main}`) : t.main;
+    const key = JSON.stringify([r.technicianId, local, hris]);
+    const row = out.get(key) ?? { technicianId: r.technicianId, name: r.name, local, hris, days: [] };
+    row.days.push(r.day);
+    out.set(key, row);
+  }
+  return [...out.values()].sort((a, b) => a.name.localeCompare(b.name, "id") || a.days[0].localeCompare(b.days[0]));
 }

@@ -91,6 +91,7 @@ export const ACTIVITY_ACTIONS = {
   "role.delete": { area: "setting", label: "Hapus role" },
   "api_client.create": { area: "setting", label: "Buat client API" },
   "api_client.rotate": { area: "setting", label: "Ganti token client API" },
+  "api_client.scopes": { area: "setting", label: "Ubah izin client API" },
   "api_client.revoke": { area: "setting", label: "Cabut client API" },
   "hris.leave_source": { area: "setting", label: "Ubah sumber cuti" },
   "target.update": { area: "setting", label: "Ubah target" },

@@ -3,8 +3,8 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
-import { Check, Copy, KeyRound, Loader2, Plus, RotateCcw, ShieldOff } from "lucide-react";
-import { createApiClientAction, revokeApiClientAction, rotateApiClientAction } from "@/app/actions/api-clients";
+import { Check, Copy, KeyRound, Loader2, Plus, RotateCcw, ShieldOff, SlidersHorizontal } from "lucide-react";
+import { createApiClientAction, revokeApiClientAction, rotateApiClientAction, updateApiClientScopesAction } from "@/app/actions/api-clients";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { EmptyState } from "@/components/app/EmptyState";
 import { FormField } from "@/components/app/FormField";
@@ -77,6 +77,93 @@ function TokenDialog({ shown, onClose }: { shown: { name: string; token: string 
   );
 }
 
+/** The scopes as tick boxes; none ticked for a new client, so each one is a choice. */
+function ScopeFields({ current = [] }: { current?: readonly ApiScope[] }) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-1 text-sm font-medium">Izin</legend>
+      {API_SCOPES.map((s) => (
+        <label key={s} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border px-3 py-2.5 hover:bg-muted/40">
+          <input type="checkbox" name="scopes" value={s} defaultChecked={current.includes(s)} className="mt-0.5 size-4 shrink-0 accent-primary" />
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="text-sm font-medium">
+              {API_SCOPE_INFO[s].label} <code className="text-xs text-muted-foreground">{s}</code>
+            </span>
+            <span className="text-xs text-muted-foreground">{API_SCOPE_INFO[s].hint}</span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/** What an existing client may read; its token stays as it is. */
+function EditScopesDialog({ client }: { client: ApiClientRow }) {
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  function submit(formData: FormData) {
+    setError(null);
+    startTransition(async () => {
+      try {
+        const res = await updateApiClientScopesAction(client.id, formData);
+        if ("error" in res) {
+          setError(res.error);
+          return;
+        }
+        setOpen(false);
+        toast.success(`Izin client ${client.name} disimpan.`);
+        router.refresh();
+      } catch (e) {
+        if (isHandledActionError(e)) return;
+        setError("Gagal menyimpan izin. Coba lagi.");
+      }
+    });
+  }
+
+  return (
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          setError(null);
+          setOpen(true);
+        }}
+      >
+        <SlidersHorizontal aria-hidden="true" /> Ubah izin
+      </Button>
+      <Dialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-semibold">Izin {client.name}</DialogTitle>
+            <DialogDescription>Tokennya tetap sama; perubahan berlaku untuk permintaan berikutnya.</DialogDescription>
+          </DialogHeader>
+          <form action={submit} className="flex flex-col gap-4">
+            <ScopeFields current={client.scopes} />
+            {error && (
+              <p role="alert" className="rounded-lg bg-tone-red-bg px-3 py-2 text-sm text-tone-red-fg">
+                {error}
+              </p>
+            )}
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={pending} onClick={() => setOpen(false)}>
+                Batal
+              </Button>
+              <Button type="submit" disabled={pending} aria-busy={pending || undefined}>
+                {pending && <Loader2 aria-hidden="true" className="animate-spin" />}
+                Simpan izin
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 function CreateClientDialog({ onCreated }: { onCreated: (shown: { name: string; token: string }) => void }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -117,20 +204,7 @@ function CreateClientDialog({ onCreated }: { onCreated: (shown: { name: string; 
             <FormField label="Nama client" htmlFor="api-client-name" required>
               <Input id="api-client-name" name="name" required maxLength={MAX_CLIENT_NAME} placeholder="HRIS" autoComplete="off" />
             </FormField>
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-1 text-sm font-medium">Izin</legend>
-              {API_SCOPES.map((s) => (
-                <label key={s} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border px-3 py-2.5 hover:bg-muted/40">
-                  <input type="checkbox" name="scopes" value={s} defaultChecked className="mt-0.5 size-4 shrink-0 accent-primary" />
-                  <span className="flex flex-col gap-0.5">
-                    <span className="text-sm font-medium">
-                      {API_SCOPE_INFO[s].label} <code className="text-xs text-muted-foreground">{s}</code>
-                    </span>
-                    <span className="text-xs text-muted-foreground">{API_SCOPE_INFO[s].hint}</span>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
+            <ScopeFields />
             {error && (
               <p role="alert" className="rounded-lg bg-tone-red-bg px-3 py-2 text-sm text-tone-red-fg">
                 {error}
@@ -206,6 +280,7 @@ export function ApiClientManager({ clients }: { clients: ApiClientRow[] }) {
                   </span>
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
+                  {!revoked && <EditScopesDialog client={c} />}
                   <ConfirmDialog
                     trigger={<Button variant="outline" size="sm" />}
                     triggerLabel={

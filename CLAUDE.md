@@ -1392,7 +1392,7 @@ On `main` (`af6f112`), ✅ live 2026-12-29 09.48 WIB. No migration.
 |---|------|--------|-------|
 | LH1 | **`GET /api/v1/technician-daily?from=&to=`** | ✅ live 2026-12-29 | Report Harian on data.hnsitcenter.id reads it. Scope **`report.daily`**, apart from `hris.kpi` because that one promises no ticket codes. Per technician (active, or did work in the range) and WIB day: the tickets worked on, with code, type, unit, store, status now, "Jasa service" lines and events (`start` `pause` `resume` `done` `rma` `cancel` `reject`). **Who did it = `TicketStatusLog.changed_by`**, never `technician_id` (that is who holds the ticket now); the time log only tells pause, resume and a photo upload apart. Intake, handing back, assignment and photo uploads are not work; the RMA desk's closing `done` is not the technician's. No names, customer data, typed reasons or prices. `from`/`to` required, not after today, max 62 days; paging as technician-kpi. Pure part `lib/hris/technician-daily.ts` |
 | LH2 | **Ubah izin on a client** | ✅ live 2026-12-29 | Integrasi API: scopes change in place, the token stays (`updateApiClientScopesAction`, log `api_client.scopes`). Before this a new scope meant a new client. A new client's form starts with nothing ticked |
-| LH3 | Turn it on | ⬜ waiting for the owner to tick it | Integrasi API → "Web Data" → Ubah izin → tick `report.daily`. Web Data needs no new token |
+| LH3 | Turn it on | ✅ 2026-12-30 11.20 WIB | The owner ticked `report.daily` on the client "WEB DATA" (Integrasi API → Ubah izin), beside `hris.kpi`; same token |
 
 ## 📋 BACKLOG — what is likely to come next
 

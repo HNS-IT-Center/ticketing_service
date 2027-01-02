@@ -24,7 +24,7 @@ import ChargesPanel from "@/components/service/ChargesPanel";
 import { loadChargesPanel } from "@/lib/charges-server";
 import { PcComponentsCard, UpgradesCard } from "@/components/tickets/IntakeItems";
 import { AttachmentsCard, ProofAttachmentsCard } from "@/components/tickets/TicketSections";
-import { proofKindOf } from "@/components/tickets/proof";
+import { proofKindOf, proofsOf } from "@/components/tickets/proof";
 import { BackButton } from "@/components/app/BackButton";
 import { intakeCondition } from "@/lib/ticket-edit";
 
@@ -121,7 +121,7 @@ export default async function SalesTicketDetailPage({
   const isDone = ["completed", "cancelled", "rejected"].includes(ticket.status);
   const serializedTimeLogs = ticket.time_logs.map(l => ({ id: l.id, event: l.event, created_at: l.created_at.toISOString() }));
 
-  const proofAttachments = ticket.attachments.filter((a) => proofKindOf(a.file_url));
+  const proofAttachments = proofsOf(ticket);
   const regularAttachments = ticket.attachments.filter((a) => !proofKindOf(a.file_url));
 
   const historyEvents = [

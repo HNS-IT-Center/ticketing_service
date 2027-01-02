@@ -16,7 +16,7 @@ import RmaStatusCard from "@/components/rma/RmaStatusCard";
 import ChargesPanel from "@/components/service/ChargesPanel";
 import PcBuildHandover from "@/app/admin/tickets/[id]/PcBuildHandover";
 import { PcComponentsCard, UpgradesCard } from "@/components/tickets/IntakeItems";
-import { proofKindOf } from "@/components/tickets/proof";
+import { proofKindOf, proofsOf } from "@/components/tickets/proof";
 import {
   AttachmentsCard,
   CustomerInfoCard,
@@ -107,7 +107,7 @@ export async function ReadOnlyTicketView({
   const isPaused = ticket.time_logs.length > 0 && ticket.time_logs[ticket.time_logs.length - 1].event === "PAUSE";
   const isDone = ["completed", "cancelled", "rejected"].includes(ticket.status);
   const serializedTimeLogs = ticket.time_logs.map((l) => ({ id: l.id, event: l.event, created_at: l.created_at.toISOString() }));
-  const proofAttachments = ticket.attachments.filter((a) => proofKindOf(a.file_url));
+  const proofAttachments = proofsOf(ticket);
   const regularAttachments = ticket.attachments.filter((a) => !proofKindOf(a.file_url));
 
   const historyEvents: HistoryEvent[] = [

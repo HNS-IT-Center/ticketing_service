@@ -32,6 +32,7 @@ const { uploadDeliveryProofAction } = await import("./delivery");
 const { uploadFirstBuildAction, uploadRevisionBuildAction } = await import("./sales");
 const { checkFirstMessage } = await import("@/lib/action-failure");
 const { storageFailedMessage } = await import("@/lib/upload-limit");
+const { proofsOf } = await import("@/components/tickets/proof");
 
 const RUN = `upfail_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 let ticketId = "";
@@ -126,7 +127,7 @@ describe("delivery proof — the status move", () => {
       select: { status: true, progress_proof_url: true, _count: { select: { status_logs: true } } },
     });
   // Earlier cases leave half-written rows on the shared ticket, on purpose.
-  const reset = async (status: "rma_process" | "waiting_pickup") => {
+  const reset = async (status: "rma_process" | "waiting_pickup" | "done") => {
     await db.ticketStatusLog.deleteMany({ where: { ticket_id: ticketId } });
     await db.ticket.update({ where: { id: ticketId }, data: { status, progress_proof_url: "https://r2.test/lama.jpg" } });
     vi.mocked(deleteFromStorage).mockClear();
@@ -152,6 +153,22 @@ describe("delivery proof — the status move", () => {
       _count: { status_logs: 1 },
     });
     expect(deleteFromStorage).not.toHaveBeenCalled();
+  });
+
+  // Attachments are what the customer's page shows, and this is a payment receipt.
+  it("payment: staff see it on the ticket, the customer's attachments do not change", async () => {
+    await reset("done");
+    await db.ticketAttachment.deleteMany({ where: { ticket_id: ticketId } });
+    expect(await uploadDeliveryProofAction(form({ status: "handed_to_courier", proofType: "payment" }))).toEqual({ success: true });
+    const ticket = await db.ticket.findUniqueOrThrow({
+      where: { id: ticketId },
+      select: { attachments: true, payment_proof_url: true, progress_proof_url: true },
+    });
+    expect(ticket.attachments).toEqual([]);
+    expect(proofsOf(ticket)).toMatchObject([
+      { proof: "payment-proof", file_url: "https://r2.test/foto.jpg" },
+      { proof: "pickup-proof", file_url: "https://r2.test/lama.jpg" },
+    ]);
   });
 });
 

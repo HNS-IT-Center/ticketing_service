@@ -30,7 +30,7 @@ import { loadChargesPanel } from "@/lib/charges-server";
 import PartCodePendingBanner from "@/components/service/PartCodePendingBanner";
 import { partsAwaitingCodeCount } from "@/lib/part-code-alerts";
 import { PcComponentsCard, UpgradesCard } from "@/components/tickets/IntakeItems";
-import { proofKindOf } from "@/components/tickets/proof";
+import { proofKindOf, proofsOf } from "@/components/tickets/proof";
 import {
   AttachmentsCard,
   CustomerInfoCard,
@@ -154,7 +154,7 @@ export default async function TechnicianTicketDetailPage({
   const serializedTimeLogs = ticket.time_logs.map(l => ({ id: l.id, event: l.event, created_at: l.created_at.toISOString() }));
 
   // Proof files carry a name prefix (components/tickets/proof.ts).
-  const proofAttachments = ticket.attachments.filter((a) => proofKindOf(a.file_url));
+  const proofAttachments = proofsOf(ticket);
   const regularAttachments = ticket.attachments.filter((a) => !proofKindOf(a.file_url));
 
   const historyEvents: HistoryEvent[] = [

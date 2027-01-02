@@ -8,6 +8,7 @@ import {
   Link2,
   Mail,
   MailCheck,
+  Receipt,
   Truck,
   XCircle,
   type LucideIcon,
@@ -16,7 +17,7 @@ import Badge from "@/components/ui/Badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { TONE_CLASSES, type StatusTone } from "@/lib/status-display";
 import { cn, formatDateTime } from "@/lib/utils";
-import { attachmentLabelOf, fileNameOf, proofKindOf, type AttachmentLabel, type ProofKind } from "./proof";
+import { attachmentLabelOf, fileNameOf, proofKindOf, type AttachmentLabel, type ProofFile, type ProofKind } from "./proof";
 import { GalleryTrigger, MediaGallery, type MediaItem } from "@/components/app/MediaGallery";
 
 /*
@@ -376,26 +377,27 @@ const PROOF_META: Record<ProofKind, { label: string; Icon: LucideIcon; tone: Sta
   "pickup-proof": { label: "Serah Terima Customer", Icon: Handshake, tone: "blue" },
   "delivery-proof": { label: "Diterima Customer", Icon: MailCheck, tone: "green" },
   "cancel-proof": { label: "Pembatalan", Icon: XCircle, tone: "red" },
+  "payment-proof": { label: "Bukti Pembayaran", Icon: Receipt, tone: "amber" },
 };
 
 /** A proof file's label; on a build ticket the done proof is the finished build. */
-function proofMeta(url: string, buildTicket: boolean) {
-  const kind = proofKindOf(url) ?? "work-proof";
+function proofMeta(file: ProofFile, buildTicket: boolean) {
+  const kind = file.proof ?? proofKindOf(file.file_url) ?? "work-proof";
   const meta = PROOF_META[kind];
   return kind === "work-proof" && buildTicket ? { ...meta, label: "Rakitan Selesai" } : meta;
 }
 
 /** Files uploaded as proof with a status change, labelled by what they prove. */
-export function ProofAttachmentsCard({ attachments, buildTicket = false }: { attachments: AttachmentLike[]; buildTicket?: boolean }) {
+export function ProofAttachmentsCard({ attachments, buildTicket = false }: { attachments: ProofFile[]; buildTicket?: boolean }) {
   if (attachments.length === 0) return null;
   return (
     <DetailCard title="Bukti Pekerjaan">
       <MediaGallery
-        items={mediaItems(attachments, (a) => `${proofMeta(a.file_url, buildTicket).label} — ${fileNameOf(a.file_url)}`)}
+        items={mediaItems(attachments, (a) => `${proofMeta(a, buildTicket).label} — ${fileNameOf(a.file_url)}`)}
       >
       <ul className="flex flex-col gap-3">
         {attachments.map((a, index) => {
-          const meta = proofMeta(a.file_url, buildTicket);
+          const meta = proofMeta(a, buildTicket);
           const filename = fileNameOf(a.file_url);
           const FileIcon = a.file_type === "video" ? Film : FileText;
           return (

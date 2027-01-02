@@ -348,6 +348,35 @@ describe("attachment files", () => {
     expect(result.orphanedFiles).toBe(0);
   });
 
+  // Three kinds of photo are not attachments. They stayed in the bucket after
+  // the ticket was gone, with nothing left pointing at them.
+  it("removes the photos kept outside the attachments, and records them", async () => {
+    const ticket = await makeTicket({ attachments: ["/uploads/intake.jpg"] });
+    await db.ticket.update({
+      where: { id: ticket.id },
+      data: {
+        payment_proof_url: "/uploads/payment.jpg",
+        progress_proof_url: "/uploads/handover.jpg",
+        replaced_parts: {
+          create: {
+            part: "battery",
+            recorded_by_id: technicianId,
+            photos: { create: [{ file_url: "/uploads/part.jpg" }] },
+          },
+        },
+      },
+    });
+    const files = ["/uploads/intake.jpg", "/uploads/payment.jpg", "/uploads/handover.jpg", "/uploads/part.jpg"];
+
+    // The dialog announces the same files the delete then removes.
+    expect((await checkTicketDeletionAction(ticket.id)).destroys?.files).toBe(files.length);
+    await deleteTicketAction(ticket.id, "x", ticket.ticket_code);
+
+    expect(deleted).toEqual(files);
+    const log = await db.deletedTicketLog.findFirst({ where: { ticket_code: ticket.ticket_code } });
+    expect((log!.snapshot as Record<string, unknown>).attachment_urls).toEqual(files);
+  });
+
   it("still reports success when storage refuses, and counts the orphans", async () => {
     storageWorks = false;
     const ticket = await makeTicket({ attachments: ["/uploads/stuck.jpg"] });
@@ -372,7 +401,7 @@ describe("checkTicketDeletionAction", () => {
     const result = await checkTicketDeletionAction(ticket.id);
 
     expect(result.destroys?.statusLogs).toBe(2);
-    expect(result.destroys?.attachments).toBe(1);
+    expect(result.destroys?.files).toBe(1);
     expect(result.credits?.earningLogs).toBe(1);
     expect(await db.ticket.findUnique({ where: { id: ticket.id } })).not.toBeNull();
   });

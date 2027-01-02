@@ -136,7 +136,7 @@ export default function DeleteTicketPanel({
                   <ul className="list-disc pl-4 leading-relaxed">
                     <li>{destroys.statusLogs} baris riwayat status</li>
                     <li>{destroys.messages} pesan</li>
-                    <li>{destroys.attachments} lampiran (berkasnya ikut dihapus dari storage)</li>
+                    <li>{destroys.files} lampiran dan foto (berkasnya ikut dihapus dari storage)</li>
                     <li>{destroys.timeLogs} catatan waktu kerja</li>
                     {destroys.rmaCode && (
                       <li>

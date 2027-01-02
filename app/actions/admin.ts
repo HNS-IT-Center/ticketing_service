@@ -528,6 +528,31 @@ export async function togglePublicChatAction(ticketId: string, enabled: boolean)
 
 // ─── Delete Ticket (Administrator only, permanent) ──────────────────────────
 
+const TICKET_FILES = {
+  attachments: { select: { file_url: true } },
+  replaced_parts: { select: { photos: { select: { file_url: true } } } },
+} as const;
+
+/**
+ * Every file stored for a ticket. Nearly all are attachments, including the
+ * quotation, the build photos and the RMA invoice; the handover photos
+ * (app/actions/delivery.ts) and the photos of replaced parts are not. A new
+ * place to keep a file belongs here too, or deleting the ticket leaves it behind.
+ */
+function ticketFileUrls(ticket: {
+  attachments: { file_url: string }[];
+  payment_proof_url: string | null;
+  progress_proof_url: string | null;
+  replaced_parts: { photos: { file_url: string }[] }[];
+}): string[] {
+  return [
+    ...ticket.attachments.map((a) => a.file_url),
+    ticket.payment_proof_url,
+    ticket.progress_proof_url,
+    ...ticket.replaced_parts.flatMap((part) => part.photos.map((photo) => photo.file_url)),
+  ].filter((url): url is string => Boolean(url));
+}
+
 /**
  * What deleting a ticket would destroy, so the confirmation dialog can say it
  * out loud instead of asking "are you sure?" over an unknown quantity.
@@ -551,10 +576,12 @@ export async function checkTicketDeletionAction(ticketId: string) {
         select: {
           status_logs: true,
           messages: true,
-          attachments: true,
           time_logs: true,
         },
       },
+      payment_proof_url: true,
+      progress_proof_url: true,
+      ...TICKET_FILES,
     },
   });
 
@@ -588,7 +615,7 @@ export async function checkTicketDeletionAction(ticketId: string) {
     destroys: {
       statusLogs: ticket._count.status_logs,
       messages: ticket._count.messages,
-      attachments: ticket._count.attachments,
+      files: ticketFileUrls(ticket).length,
       timeLogs: ticket._count.time_logs,
       rmaCode: ticket.rma_case?.rma_code ?? null,
       rmaEvents: ticket.rma_case?._count.events ?? 0,
@@ -623,9 +650,10 @@ export async function checkTicketDeletionAction(ticketId: string) {
  *    on the audit row. Clamped at zero: counters that have already drifted
  *    (BL25) must not be driven negative.
  *
- * 3. **The files are not in the database.** Attachment URLs are removed from
- *    storage afterwards, best effort, and whatever could not be removed stays
- *    in the snapshot so an orphan in the bucket can still be traced back.
+ * 3. **The files are not in the database.** Every one of them
+ *    (`ticketFileUrls`) is removed from storage afterwards, best effort, and
+ *    whatever could not be removed stays in the snapshot so an orphan in the
+ *    bucket can still be traced back.
  */
 export async function deleteTicketAction(
   ticketId: string,
@@ -640,7 +668,7 @@ export async function deleteTicketAction(
       technician: { select: { id: true, name: true } },
       store_location: { select: { code: true } },
       cleaning_detail: { select: { service_package: true } }, charges: JOB_POINT_CHARGES,
-      attachments: { select: { file_url: true } },
+      ...TICKET_FILES,
       rma_case: { select: { rma_code: true, status: true } },
       _count: {
         select: { status_logs: true, messages: true, attachments: true, time_logs: true },
@@ -677,7 +705,7 @@ export async function deleteTicketAction(
 
   const pointsToReverse =
     earningLogs * ticketTotalPoints(ticket);
-  const attachmentUrls = ticket.attachments.map((a) => a.file_url);
+  const fileUrls = ticketFileUrls(ticket);
 
   await db.$transaction(async (tx) => {
     await tx.deletedTicketLog.create({
@@ -710,7 +738,7 @@ export async function deleteTicketAction(
             attachments: ticket._count.attachments,
             time_logs: ticket._count.time_logs,
           },
-          attachment_urls: attachmentUrls,
+          attachment_urls: fileUrls,
         },
       },
     });
@@ -753,7 +781,7 @@ export async function deleteTicketAction(
   // After the transaction, and never allowed to fail it: the rows are already
   // gone, so a storage error must not make a completed delete look undone.
   const orphaned: string[] = [];
-  for (const url of attachmentUrls) {
+  for (const url of fileUrls) {
     if (!(await deleteFromStorage(url))) orphaned.push(url);
   }
   if (orphaned.length > 0) {

@@ -1,4 +1,11 @@
+import { readdirSync } from "node:fs";
+import path from "node:path";
 import type { NextConfig } from "next";
+
+/** The migrations this build needs, for the "database not updated" warning (lib/migrations.ts). Read at build time: the folder is not in the standalone output. */
+const migrations = readdirSync(path.join(process.cwd(), "prisma", "migrations"), { withFileTypes: true })
+  .filter((d) => d.isDirectory())
+  .map((d) => d.name);
 
 const nextConfig: NextConfig = {
   // Hostinger's Node.js Web Apps build with Next's standalone output and start
@@ -11,6 +18,8 @@ const nextConfig: NextConfig = {
   // beside the generated server, and the entry point becomes `server.js`
   // rather than `next start`.
   output: "standalone",
+
+  env: { APP_MIGRATIONS: migrations.join(",") },
 
   // Lets a phone on the same Wi-Fi open the dev server, so mobile-only faults
   // (the Android Chrome upload crash) can be tried on a real device without a

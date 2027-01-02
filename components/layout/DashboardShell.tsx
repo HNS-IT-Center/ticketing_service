@@ -128,6 +128,8 @@ const ROLE_LABELS: Record<string, string> = {
 
 interface DashboardShellProps {
   children: React.ReactNode;
+  /** Above the page on every screen: the database warning for administrators. */
+  banner?: React.ReactNode;
   role: "customer" | "technician" | "admin" | "sales" | "rma" | "toko" | "stok" | "finance";
   userName: string;
   userId: string;
@@ -194,13 +196,13 @@ const collapsedStore = {
  * them would switch it off for all of them at once. The shell's own parts do
  * carry one, so Tailwind spacing works there.
  */
-export default function DashboardShell({ children, role, userName, userId, isCoordinator = false, sections, home, roleLabel }: DashboardShellProps) {
+export default function DashboardShell({ children, banner, role, userName, userId, isCoordinator = false, sections, home, roleLabel }: DashboardShellProps) {
   const collapsed = useSyncExternalStore(collapsedStore.subscribe, collapsedStore.get, collapsedStore.getServer);
 
   return (
     <TooltipProvider>
       <SidebarProvider open={!collapsed} onOpenChange={(open) => collapsedStore.set(!open)}>
-        <ShellFrame role={role} userName={userName} userId={userId} isCoordinator={isCoordinator} sections={sections} home={home} roleLabel={roleLabel}>
+        <ShellFrame banner={banner} role={role} userName={userName} userId={userId} isCoordinator={isCoordinator} sections={sections} home={home} roleLabel={roleLabel}>
           {children}
         </ShellFrame>
       </SidebarProvider>
@@ -208,7 +210,7 @@ export default function DashboardShell({ children, role, userName, userId, isCoo
   );
 }
 
-function ShellFrame({ children, role, userName, userId, isCoordinator = false, sections, home, roleLabel }: DashboardShellProps) {
+function ShellFrame({ children, banner, role, userName, userId, isCoordinator = false, sections, home, roleLabel }: DashboardShellProps) {
   const pathname = usePathname();
   const { openMobile, setOpenMobile } = useSidebar();
 
@@ -289,6 +291,8 @@ function ShellFrame({ children, role, userName, userId, isCoordinator = false, s
             <ProfileMenu role={role} roleLabel={roleLabel ?? ROLE_LABELS[role]} userName={userName} />
           </div>
         </header>
+
+        {banner}
 
         {/* Page content */}
         <main id="konten" tabIndex={-1} className="dashboard-content outline-none">

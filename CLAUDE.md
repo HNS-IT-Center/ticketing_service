@@ -1359,7 +1359,11 @@ Plan and open decisions: `docs/plan-kpi-hris.md`. ✅ Live since 2026-12-26. Mig
 | KP2 | **Point target and job points** | 🔄 points done, target later | Job points set from the proposal on production 2026-12-26 and applied to December's lines; November untouched. ⛔ Do not rerun `scripts/vps-poin-jasa-usulan.sql`: it would overwrite points changed since. The monthly point target is postponed by the owner |
 
 ### SPRINT 2026-12-26 — new ticket codes from January 2027
-✅ Live since 2026-12-26; the codes themselves change at midnight WIB, 1 January 2027. Migration `20261226090000_ticket_number_counter` is applied on the VPS.
+✅ Live since 2026-12-26; the codes themselves change at midnight WIB, 1 January 2027. Migration `20261226090000_ticket_number_counter` was applied on the VPS only on 2027-01-02 10.58 WIB, after an outage.
+
+⛔ **Outage, 2027-01-01 00.00 → 2027-01-02 10.58 WIB: no ticket could be created.** The code went live on 2026-12-26, but the table was never created in production: `_prisma_migrations` had no row for it until the repair. The `tabel_siap 1` reported on 26 December was taken as proof. Nothing showed until the clock reached 1 January, because only the new codes read the table. Found from a technician's screenshot; fixed with the same SQL, no deploy.
+
+**Rule since then:** before a push that needs SQL, read `_prisma_migrations` on the VPS and check the migration's own name is there; a count typed in chat is not proof. Code that switches on at a later date needs that check again before the date. Known gap: `20261214090000_api_clients` has no row although its table exists and works.
 
 | # | Task | Status | Notes |
 |---|------|--------|-------|

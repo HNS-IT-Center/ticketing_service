@@ -465,6 +465,14 @@ export default function QuickTicketForm({
   const typeLabel = TYPES.find((t) => t.id === ticketType)?.label;
   const showErr = (k: string) => errors[k] ?? undefined;
 
+  // Beside the button that was pressed, and there until the next try: at the top
+  // of the form it was off the screen of whoever was at the bottom of it.
+  const failure = errors.submit ? (
+    <p role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+      <AlertCircle aria-hidden="true" className="mt-0.5 size-4 shrink-0" /> {errors.submit}
+    </p>
+  ) : null;
+
   const summary = (
     <div className="flex flex-col gap-3">
       <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
@@ -497,9 +505,11 @@ export default function QuickTicketForm({
         <dt className="text-muted-foreground">Pelanggan</dt>
         <dd className="font-medium">{isStoreStock ? "Stok toko" : customerName.trim() ? `${customerName.trim()}${noPhone ? " · tanpa nomor" : phone ? ` · +62${phone}` : ""}` : "—"}</dd>
       </dl>
-      <p className={cn("text-sm font-medium", ready ? "text-tone-green-fg" : "text-tone-amber-fg")}>
-        {ready ? "Semua yang wajib sudah terisi." : `Belum lengkap: ${missingLabels.slice(0, 2).join(" ")}${missingLabels.length > 2 ? ` (+${missingLabels.length - 2})` : ""}`}
-      </p>
+      {failure ?? (
+        <p className={cn("text-sm font-medium", ready ? "text-tone-green-fg" : "text-tone-amber-fg")}>
+          {ready ? "Semua yang wajib sudah terisi." : `Belum lengkap: ${missingLabels.slice(0, 2).join(" ")}${missingLabels.length > 2 ? ` (+${missingLabels.length - 2})` : ""}`}
+        </p>
+      )}
       <Button type="button" size="lg" onClick={submit} disabled={isPending} className="h-12 w-full text-base">
         {isPending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
         Buat Tiket
@@ -516,11 +526,6 @@ export default function QuickTicketForm({
           <button type="button" onClick={() => { draft.discard(); window.location.reload(); }} className="min-h-11 text-primary underline md:min-h-0">
             Kosongkan
           </button>
-        </p>
-      )}
-      {errors.submit && (
-        <p role="alert" className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
-          <AlertCircle aria-hidden="true" className="size-4 shrink-0" /> {errors.submit}
         </p>
       )}
 
@@ -928,9 +933,11 @@ export default function QuickTicketForm({
       {/* Below lg: the same summary pinned to the bottom of the screen. */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card p-4 shadow-[0_-6px_20px_rgba(0,0,0,0.08)] lg:hidden">
         <div className="mx-auto flex max-w-xl flex-col gap-2">
-          <p className={cn("text-sm font-medium", ready ? "text-tone-green-fg" : "text-tone-amber-fg")}>
-            {ready ? "Semua yang wajib sudah terisi." : `Belum lengkap: ${missingLabels[0]}${missingLabels.length > 1 ? ` (+${missingLabels.length - 1})` : ""}`}
-          </p>
+          {failure ?? (
+            <p className={cn("text-sm font-medium", ready ? "text-tone-green-fg" : "text-tone-amber-fg")}>
+              {ready ? "Semua yang wajib sudah terisi." : `Belum lengkap: ${missingLabels[0]}${missingLabels.length > 1 ? ` (+${missingLabels.length - 1})` : ""}`}
+            </p>
+          )}
           <Button type="button" size="lg" onClick={submit} disabled={isPending} className="h-12 w-full text-base">
             {isPending ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}
             Buat Tiket

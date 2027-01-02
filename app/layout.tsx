@@ -67,6 +67,8 @@ export default function RootLayout({
               iconTheme: { primary: "var(--primary)", secondary: "var(--primary-foreground)" },
             },
             error: {
+              // Long enough to read: some say what to check before trying again.
+              duration: 8000,
               iconTheme: { primary: "var(--destructive)", secondary: "var(--destructive-foreground)" },
             },
           }}

@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import TargetEditor from "./TargetEditor";
 import { accessFor } from "@/lib/access-server";
+import { carryNote } from "@/lib/hris/kpi-calendar";
 
 export const metadata = { title: "Target Teknisi — HNS IT Center" };
 
@@ -189,6 +190,7 @@ export default async function TechnicianTargetPage({
             Pekerjaan tiket service yang <strong className="text-foreground">pertama kali selesai (Done)</strong> di bulan
             ini, dikreditkan ke teknisi tiketnya. Jasa dihitung dari Daftar Jasa: berapa kali dikerjakan, omzetnya (harga
             jual × jumlah), dan poinnya. Poin di sini ukuran target sendiri, tidak masuk Leaderboard.
+            {carryNote(month) && ` ${carryNote(month)}`}
           </>
         }
       />

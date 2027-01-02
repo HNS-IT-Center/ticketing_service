@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { monthRange } from "./parts";
 import type { TargetLine, TechnicianRef } from "./technicians";
 import { loadFreeze } from "@/lib/hris/freeze-server";
+import { CARRY_MONTH } from "@/lib/hris/kpi-calendar";
 import type { TicketType } from "@prisma/client";
 
 const BILLED_TYPES: TicketType[] = ["service", "pc_build"];
@@ -51,6 +52,9 @@ export async function loadTargetData(
  * not move to the later month. The credit goes to the technician holding the
  * ticket; a ticket with nobody on it is left out.
  *
+ * One exception, the turn of the year: a ticket made before 1 January 2027
+ * counts in December 2026 whenever it is finished (CARRY_MONTH).
+ *
  * A ticket whose points an administrator took off still counts as work and
  * takings; its job points are 0.
  *
@@ -69,7 +73,9 @@ export async function loadTargetSource(
 } | null> {
   const range = monthRange(month);
   if (!range) return null;
+  const carryEnd = monthRange(CARRY_MONTH)!.end;
   const ticketFilter = {
+    ...(month === CARRY_MONTH ? { created_at: { lt: carryEnd } } : month > CARRY_MONTH ? { created_at: { gte: carryEnd } } : {}),
     ...(storeId ? { store_location_id: storeId } : {}),
     ...(technicianId ? { technician_id: technicianId } : {}),
   };
@@ -78,7 +84,7 @@ export async function loadTargetSource(
     by: ["ticket_id"],
     where: {
       new_status: "done",
-      created_at: { lt: range.end },
+      ...(month === CARRY_MONTH ? {} : { created_at: { lt: range.end } }),
       ticket: {
         OR: [
           { ticket_type: { in: BILLED_TYPES } },

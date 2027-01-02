@@ -1410,6 +1410,13 @@ On `main` (`af6f112`), ✅ live 2026-12-29 09.48 WIB. No migration.
 | PM3 | **Handover photos on the ticket pages** | ✅ 2027-01-02 | "Hand to Courier" and "Complete Handover" on the admin ticket page ask for a photo and store it in `Ticket.payment_proof_url` / `progress_proof_url`; no page ever showed either. The Bukti Pekerjaan card now does (Bukti Pembayaran, Serah Terima Customer), older photos included, on the admin, technician, sales and read-only views: `proofsOf` in `components/tickets/proof.ts`. ⛔ Do not turn them into attachments: the customer page shows attachments, and one of them is a payment receipt |
 | PM4 | **Deleting a ticket removes all its files** | ✅ 2027-01-02 | The two handover photos (PM3) and the photos of replaced parts are not attachments, so they stayed in the bucket after the ticket was gone, recorded nowhere. `ticketFileUrls` in `app/actions/admin.ts` is now the one list, used by the delete, its log and the dialog's count. ⛔ A new column or table holding a file of a ticket must be added there. Files left by earlier deletions stay where they are |
 
+### SPRINT 2027-01-02 — December's tickets stay in December
+Branch `fix/kpi-tiket-tahun-lalu`, not pushed. No migration.
+
+| # | Task | Status | Notes |
+|---|------|--------|-------|
+| TB1 | **Tickets made before 1 January 2027 count in December 2026** | ✅ local | Owner, 2027-01-02: whenever they are finished; the new year counts only tickets made in it. `CARRY_MONTH` in `lib/hris/kpi-calendar.ts`, applied in `loadTargetSource`, the one place a month is decided, so Target Teknisi, Angka KPI Saya, the month lock and `/api/v1/technician-kpi` follow together. Older unfinished ones (made June–November) land in December too, so October and November do not move. **Only this turn of the year**: every later month still goes by the first `done`. Consequence: a carried ticket finished after Web Data's closing pull (4 January 23.50) shows in this app's December but not in Web Data's. The leaderboard and Ringkasan Bisnis still go by the finish |
+
 ## 📋 BACKLOG — what is likely to come next
 
 Ordered roughly by how much is already decided.

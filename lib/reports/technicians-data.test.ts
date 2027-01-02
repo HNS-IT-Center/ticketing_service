@@ -1,6 +1,7 @@
 /**
  * Which month a service ticket's work belongs to, against the local database:
- * the month it FIRST reached `done`, credited to the technician holding it.
+ * the month it FIRST reached `done`, credited to the technician holding it —
+ * except tickets made before 2027, which stay in December 2026.
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 
@@ -22,7 +23,7 @@ const NEXT_MONTH = new Date("2031-04-02T05:00:00Z");
 
 async function ticket(
   key: string,
-  opts: { tech?: string; store?: string; type?: "service" | "cleaning" | "upgrade" | "pc_build"; done: Date[]; noCharge?: boolean },
+  opts: { tech?: string; store?: string; type?: "service" | "cleaning" | "upgrade" | "pc_build"; done: Date[]; noCharge?: boolean; made?: Date },
 ) {
   const t = await db.ticket.create({
     data: {
@@ -30,6 +31,7 @@ async function ticket(
       ticket_type: opts.type ?? "service",
       device_type: "Laptop_Office",
       status: "done",
+      ...(opts.made ? { created_at: opts.made } : {}),
       technician_id: opts.tech === undefined ? ids.budi : opts.tech,
       store_location_id: ids[opts.store ?? "storeA"],
     },
@@ -82,6 +84,12 @@ beforeAll(async () => {
   await ticket("pcBuild", { type: "pc_build", done: [IN_MONTH] });
   await ticket("nobody", { tech: null as unknown as string, done: [IN_MONTH] });
   await ticket("byGone", { tech: ids.gone, done: [IN_MONTH] });
+  // The turn of the year.
+  await ticket("carried", { made: new Date("2026-12-31T16:59:59Z"), done: [new Date("2027-01-10T05:00:00Z")] });
+  await ticket("carriedOld", { made: new Date("2026-11-11T05:00:00Z"), done: [new Date("2027-02-03T05:00:00Z")] });
+  await ticket("newYear", { made: new Date("2026-12-31T17:00:00Z"), done: [new Date("2027-01-02T05:00:00Z")] }); // 00.00 WIB, 1 January
+  await ticket("decDone", { made: new Date("2026-11-20T05:00:00Z"), done: [new Date("2026-12-05T05:00:00Z")] });
+  await ticket("novDone", { made: new Date("2026-10-30T05:00:00Z"), done: [new Date("2026-11-05T05:00:00Z"), new Date("2027-01-05T05:00:00Z")] });
   await ticket("atStoreB", { tech: ids.siti, store: "storeB", done: [IN_MONTH] });
 });
 
@@ -108,6 +116,14 @@ describe("loadTargetData", () => {
     const got = data.doneTickets.map((t) => t.ticketId);
     for (const key of ["doneTwice", "nextMonth", "cleaningPlain", "upgradePlain", "nobody"]) expect(got).not.toContain(ids[key]);
     expect(mine((await loadTargetData("2031-02", null))!.doneTickets.map((t) => t.ticketId))).toEqual([ids.doneTwice]);
+  });
+
+  it("keeps a ticket made before 2027 in December 2026 however late it is finished, and moves no earlier month", async () => {
+    const inMonth = async (m: string) => mine((await loadTargetData(m, ids.storeA))!.doneTickets.map((t) => t.ticketId)).sort();
+    expect(await inMonth("2026-12")).toEqual([ids.carried, ids.carriedOld, ids.decDone].sort());
+    expect(await inMonth("2027-01")).toEqual([ids.newYear]);
+    expect(await inMonth("2027-02")).toEqual([]);
+    expect(await inMonth("2026-11")).toEqual([ids.novDone]);
   });
 
   it("credits a deactivated technician's work to them, and lists them only because of it", async () => {

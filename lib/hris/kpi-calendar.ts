@@ -9,6 +9,21 @@ import { currentMonth, monthLabel, monthRange } from "@/lib/reports/parts";
 /** Months before this one are never locked here: December 2026 is locked by HRIS alone. */
 export const FIRST_LOCKED_MONTH = "2027-01";
 
+/**
+ * A ticket made before 1 January 2027 (WIB) stays in this month however late
+ * it is finished; the new year counts only tickets made in it (owner,
+ * 2027-01-02). Every other month goes by when the ticket was first finished.
+ * All of them land here, so October and November do not move.
+ */
+export const CARRY_MONTH = "2026-12";
+
+/** Said beside the figures of the two months it touches. */
+export function carryNote(month: string): string | null {
+  if (month === CARRY_MONTH) return "Tiket yang dibuat sebelum 1 Januari 2027 tetap dihitung di bulan ini, walaupun selesainya di tahun 2027.";
+  if (month === addMonths(CARRY_MONTH, 1)) return "Tiket yang dibuat sebelum 1 Januari 2027 dihitung di Desember 2026, bukan di bulan ini.";
+  return null;
+}
+
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 

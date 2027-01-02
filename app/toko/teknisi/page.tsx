@@ -10,6 +10,7 @@ import { monthLabel } from "@/lib/reports/parts";
 import { progress, scaleTarget, targetFor } from "@/lib/reports/targets";
 import { loadLeaveFactors } from "@/lib/day-off-server";
 import { loadTargetRows } from "@/lib/reports/targets-data";
+import { carryNote } from "@/lib/hris/kpi-calendar";
 import ProgressBar from "@/components/targets/ProgressBar";
 import { CategorySection, NoStores, PeriodFilter, TechnicianSection } from "@/components/toko/Sections";
 import { DataTable, type DataTableColumn } from "@/components/app/DataTable";
@@ -105,7 +106,7 @@ export default async function StoreTechniciansPage({ searchParams }: { searchPar
           </CardTitle>
           <CardDescription>
             Tiket service yang pertama kali selesai di bulan ini, dihitung dari Daftar Jasa — sama dengan laporan Target Teknisi
-            admin. Targetnya diatur oleh admin.
+            admin. Targetnya diatur oleh admin.{carryNote(month) && ` ${carryNote(month)}`}
           </CardDescription>
         </CardHeader>
         <CardContent>

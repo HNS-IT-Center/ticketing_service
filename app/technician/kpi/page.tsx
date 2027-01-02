@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/session";
 import { requestNow } from "@/lib/clock";
 import { formatRupiah, formatRupiahCompact } from "@/lib/charges";
 import { progress, targetCutNote } from "@/lib/reports/targets";
-import { deadlineText, kpiPhase, monthName, selectableMonths } from "@/lib/hris/kpi-calendar";
+import { carryNote, deadlineText, kpiPhase, monthName, selectableMonths } from "@/lib/hris/kpi-calendar";
 import { loadFreeze } from "@/lib/hris/freeze-server";
 import { loadTechnicianMonth, type KpiTicket } from "@/lib/hris/technician-month";
 import ProgressBar from "@/components/targets/ProgressBar";
@@ -134,6 +134,7 @@ export default async function TechnicianKpiPage({ searchParams }: { searchParams
         />
         <p className="text-xs text-muted-foreground">
           Tiket masuk ke bulan saat pertama kali selesai. Klaim garansi, dan cleaning atau upgrade tanpa jasa tambahan, tidak dihitung di sini.
+          {carryNote(month) && ` ${carryNote(month)}`}
         </p>
       </section>
     </div>

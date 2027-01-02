@@ -8,6 +8,8 @@ import { requireRole } from "@/lib/session";
 import { uploadToR2, getExt, getFileType } from "@/lib/r2";
 import { logActivity } from "@/lib/activity";
 import { isBuildTicket } from "@/lib/pc-build-quote/build-ticket";
+import { checkFirstMessage, notSavedMessage } from "@/lib/action-failure";
+import { storageFailedMessage } from "@/lib/upload-limit";
 
 /** Sanitize a filename: strip extension, replace unsafe chars with dash */
 function sanitizeName(name: string): string {
@@ -52,7 +54,13 @@ export async function uploadFirstBuildAction(formData: FormData) {
     const fileName = `first-build_${ticket.ticket_code}_${baseName}.${ext}`;
     const path = `tickets/${ticketId}/${fileName}`;
 
-    const publicUrl = await uploadToR2(file, path);
+    let publicUrl: string;
+    try {
+      publicUrl = await uploadToR2(file, path);
+    } catch (err) {
+      console.error("[UPLOAD ERROR]", err);
+      return { error: storageFailedMessage("foto rakitan") };
+    }
     const fileType = getFileType(file.type);
 
     await Promise.all([
@@ -85,9 +93,10 @@ export async function uploadFirstBuildAction(formData: FormData) {
     revalidatePath(`/admin/tickets/${ticketId}`);
     revalidatePath(`/technician/tickets/${ticketId}`);
     return { success: true };
-  } catch (err: any) {
+  } catch (err) {
     unstable_rethrow(err);
-    return { error: err.message || "Unexpected error during upload" };
+    console.error("[FIRST BUILD UPLOAD]", err);
+    return { error: checkFirstMessage("foto sebelum dirakit") };
   }
 }
 
@@ -120,6 +129,8 @@ export async function uploadRevisionBuildAction(formData: FormData) {
     return { error: "Cannot upload revision before the technician marks the build as done" };
   }
 
+  // True once rows are being written: from then on a retry is not simply safe.
+  let writing = false;
   try {
     // Count existing revisions so we can increment the number
     const existingRevisionCount = await db.ticketStatusLog.count({
@@ -136,7 +147,14 @@ export async function uploadRevisionBuildAction(formData: FormData) {
     const fileName = `revision-${revisionNumber}_${ticket.ticket_code}_${baseName}.${ext}`;
     const path = `tickets/${ticketId}/${fileName}`;
 
-    const publicUrl = await uploadToR2(file, path);
+    let publicUrl: string;
+    try {
+      publicUrl = await uploadToR2(file, path);
+    } catch (err) {
+      console.error("[UPLOAD ERROR]", err);
+      return { error: storageFailedMessage("foto rakitan") };
+    }
+    writing = true;
     const fileType = getFileType(file.type);
 
     await Promise.all([
@@ -169,8 +187,9 @@ export async function uploadRevisionBuildAction(formData: FormData) {
     revalidatePath(`/admin/tickets/${ticketId}`);
     revalidatePath(`/technician/tickets/${ticketId}`);
     return { success: true, revisionNumber };
-  } catch (err: any) {
+  } catch (err) {
     unstable_rethrow(err);
-    return { error: err.message || "Unexpected error during upload" };
+    console.error("[REVISION UPLOAD]", err);
+    return { error: writing ? checkFirstMessage("foto revisi rakitan") : notSavedMessage("Foto revisi rakitan") };
   }
 }

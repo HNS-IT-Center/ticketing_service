@@ -10,6 +10,7 @@ import { sendTicketStatusEmail } from "@/lib/email";
 import { publicTicketPath } from "@/lib/routes";
 import { uploadToR2, getExt, getFileType, deleteFromStorage } from "@/lib/r2";
 import { storageFailedMessage } from "@/lib/upload-limit";
+import { checkFirstMessage, notSavedMessage } from "@/lib/action-failure";
 import { performanceEffect } from "@/lib/kpi";
 import { ticketTotalPoints, JOB_POINT_CHARGES } from "@/lib/points";
 import { closingTimeLogEvent } from "@/lib/working-time";
@@ -189,6 +190,8 @@ export async function cancelTicketRequestAction(ticketId: string) {
 
 // ─── Update Ticket Status ──────────────────────────────────────────────────
 export async function updateTicketStatusAction(formData: FormData) {
+  // True once rows are being written: from then on a retry is not simply safe.
+  let writing = false;
   try {
     const ticketId = formData.get("ticketId") as string;
     const newStatus = formData.get("newStatus") as
@@ -338,6 +341,7 @@ export async function updateTicketStatusAction(formData: FormData) {
     if (newStatus === "done") ticketUpdateData.work_completed_at = new Date();
 
     // We write DB operations synchronously/in parallel once we know attachments are safe
+    writing = true;
     const dbOps: Promise<unknown>[] = [
       db.ticket.update({
         where: { id: ticketId },
@@ -495,10 +499,10 @@ export async function updateTicketStatusAction(formData: FormData) {
     revalidatePath(`/technician/tickets/${ticketId}`);
     revalidatePath(`/customer/tickets/${ticketId}`);
     return { success: true };
-  } catch (err: any) {
+  } catch (err) {
     unstable_rethrow(err);
     console.error("[updateTicketStatusAction Error]:", err);
-    return { error: err.message || "An internal server error occurred" };
+    return { error: writing ? checkFirstMessage("status tiket") : notSavedMessage("Perubahan status") };
   }
 }
 

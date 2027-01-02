@@ -8,6 +8,8 @@ import { requireRole } from "@/lib/session";
 import { adminUpdateTicketStatusAction } from "./admin";
 import { uploadToR2, getExt } from "@/lib/r2";
 import { logActivity } from "@/lib/activity";
+import { checkFirstMessage } from "@/lib/action-failure";
+import { storageFailedMessage } from "@/lib/upload-limit";
 
 export async function uploadDeliveryProofAction(formData: FormData) {
   const session = await requireRole("Sales", "Administrator");
@@ -34,7 +36,13 @@ export async function uploadDeliveryProofAction(formData: FormData) {
     const ext = getExt(file.type, file.name);
     const path = `tickets/${ticketId}/${proofType}_proof-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
 
-    const publicUrl = await uploadToR2(file, path);
+    let publicUrl: string;
+    try {
+      publicUrl = await uploadToR2(file, path);
+    } catch (err) {
+      console.error("[UPLOAD ERROR]", err);
+      return { error: storageFailedMessage("foto bukti") };
+    }
 
     // Update ticket URL fields
     if (proofType === "payment") {
@@ -60,8 +68,9 @@ export async function uploadDeliveryProofAction(formData: FormData) {
     await adminUpdateTicketStatusAction(ticketId, status);
 
     return { success: true };
-  } catch (err: any) {
+  } catch (err) {
     unstable_rethrow(err);
-    return { error: err.message || "An unexpected error occurred during upload" };
+    console.error("[DELIVERY PROOF]", err);
+    return { error: checkFirstMessage("bukti dan status tiket") };
   }
 }

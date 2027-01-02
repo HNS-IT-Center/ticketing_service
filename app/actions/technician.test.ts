@@ -39,6 +39,7 @@ vi.mock("@/lib/session", () => ({
 
 const { db } = await import("@/lib/db");
 const { updateTicketStatusAction } = await import("./technician");
+const { checkFirstMessage, notSavedMessage } = await import("@/lib/action-failure");
 
 const RUN = `techtest_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 let technicianId: string;
@@ -406,5 +407,34 @@ describe("a build does not start before its First Build photo (2026-12-17)", () 
     await db.ticketCharge.update({ where: { id: line.id }, data: { unit_price: 75_000 } });
     expect(await start(id)).not.toHaveProperty("error");
     await db.ticketCharge.deleteMany({ where: { ticket_id: id } });
+  });
+});
+
+describe("a failure nobody planned for", () => {
+  const quiet = () => vi.spyOn(console, "error").mockImplementation(() => {});
+
+  it("before anything is written, says trying again is safe", async () => {
+    const log = quiet();
+    try {
+      // No ticket id: the lookup itself is refused, with a raw Prisma message.
+      expect(await updateTicketStatusAction(new FormData())).toEqual({ error: notSavedMessage("Perubahan status") });
+      expect(String(log.mock.calls.flat().at(-1))).toContain("findUnique");
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it("while writing, says to check first instead of trying again", async () => {
+    const ticket = await makeTicket({ type: "service" });
+    const log = quiet();
+    try {
+      const result = await updateTicketStatusAction(
+        statusForm(ticket.id, "cancelled", { reason: "uji", eventAction: "BUKAN_EVENT" }),
+      );
+      expect(result).toEqual({ error: checkFirstMessage("status tiket") });
+      expect(log).toHaveBeenCalled();
+    } finally {
+      log.mockRestore();
+    }
   });
 });

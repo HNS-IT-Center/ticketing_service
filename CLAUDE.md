@@ -1401,7 +1401,7 @@ On `main` (`af6f112`), ✅ live 2026-12-29 09.48 WIB. No migration.
 | LH5 | **What counts for the Daily Report score** | 📝 | Kept by Web Data, not here. Scoring starts 2027-01-03 (1 and 2 January left out). Days off and leave are not working days. **Sick with a doctor's letter attached: no points lost; without the letter the day counts** (owner, 2027-01-02). Izin: not decided yet, still counts. Ticketing holds no letter and no reason for an absence |
 
 ### SPRINT 2027-01-02 — a missed migration says so
-✅ Live since 2027-01-02 11.45 WIB (`08bf574`). No migration. The first look in production named exactly one: `20261214090000_api_clients`, whose table is there and only the record missing — `scripts/vps-catat-migrasi-api-clients.sql` writes it.
+✅ Live since 2027-01-02 11.45 WIB (`08bf574`). No migration. The first look in production named exactly one, `20261214090000_api_clients` (table in use, record missing); the owner recorded it on 2027-01-02 12.13 WIB and `/api/health?db=1` answers `migrations: "ok"` since. First ticket with a new code: `NGH-05-020127-0001`, 11.49 the same day.
 
 | # | Task | Status | Notes |
 |---|------|--------|-------|

@@ -1398,6 +1398,15 @@ On `main` (`af6f112`), ✅ live 2026-12-29 09.48 WIB. No migration.
 | LH2 | **Ubah izin on a client** | ✅ live 2026-12-29 | Integrasi API: scopes change in place, the token stays (`updateApiClientScopesAction`, log `api_client.scopes`). Before this a new scope meant a new client. A new client's form starts with nothing ticked |
 | LH3 | Turn it on | ✅ 2026-12-30 11.20 WIB | The owner ticked `report.daily` on the client "WEB DATA" (Integrasi API → Ubah izin), beside `hris.kpi`; same token. Web Data reported the same day: 26 Nov – 30 Dec pulled, 8 of 8 technicians matched, no errors. Its Report Harian page opens for technicians on 2027-01-01 |
 | LH4 | **When Web Data closes a month's KPI** | 📝 | December 2026: its copy of 2027-01-04 23.50 WIB, so December bills can be corrected until then (ticketing does not lock December). From January 2027: it pulls again on the 5th from 01.00 WIB, after ticketing's lock at the end of the 4th |
+| LH5 | **What counts for the Daily Report score** | 📝 | Kept by Web Data, not here. Scoring starts 2027-01-03 (1 and 2 January left out). Days off and leave are not working days. **Sick with a doctor's letter attached: no points lost; without the letter the day counts** (owner, 2027-01-02). Izin: not decided yet, still counts. Ticketing holds no letter and no reason for an absence |
+
+### SPRINT 2027-01-02 — a missed migration says so
+Branch `fix/peringatan-migrasi`, not pushed. No migration. ⛔ Run `scripts/vps-catat-migrasi-api-clients.sql` on the VPS first: it records `20261214090000_api_clients` (table there, row missing) and must answer `belum_tercatat` 0, or administrators see a false warning.
+
+| # | Task | Status | Notes |
+|---|------|--------|-------|
+| PM1 | **The app compares its migrations with the database** | ✅ local | After the outage of 1–2 January (TC1). `next.config.ts` puts the folder's names into `APP_MIGRATIONS` at build; `lib/migrations.ts` compares them with `_prisma_migrations`. Missing ones: a red banner on every page for Administrator and Owner (gone within 30 s of the SQL, no restart), a line in the server log at startup, and `GET /api/health?db=1` → `migrations: "ok" \| "unknown" \| "N missing"` (still 200). **Read that after every deploy.** It reads the record, not the tables: a VPS script must always insert its `_prisma_migrations` row, with the checksum of the **git (LF)** version of the file (`git show HEAD:… \| sha256sum`) |
+| PM2 | **A failed Buat Tiket is readable where it happens** | ✅ local | The message (texts: `lib/ticket-create-error.ts`, live since `db29a3c`) stands beside the Buat Tiket button until the next try; it was at the top of the form, off a phone's screen, and in a toast gone after 3 s. Error toasts now last 8 s app-wide |
 
 ## 📋 BACKLOG — what is likely to come next
 

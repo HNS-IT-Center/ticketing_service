@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { requireRole } from "@/lib/session";
 import { adminUpdateTicketStatusAction } from "./admin";
-import { uploadToR2, getExt } from "@/lib/r2";
+import { uploadToR2, getExt, deleteFromStorage } from "@/lib/r2";
 import { logActivity } from "@/lib/activity";
 import { checkFirstMessage } from "@/lib/action-failure";
 import { storageFailedMessage } from "@/lib/upload-limit";
@@ -44,6 +44,15 @@ export async function uploadDeliveryProofAction(formData: FormData) {
       return { error: storageFailedMessage("foto bukti") };
     }
 
+    // The status moves first. A refusal used to be dropped and answered as a
+    // success: "Completed successfully" over a ticket that had not moved, its
+    // proof already overwritten. Refused, nothing is recorded and the photo goes.
+    const moved = await adminUpdateTicketStatusAction(ticketId, status);
+    if ("error" in moved) {
+      await deleteFromStorage(publicUrl);
+      return { error: moved.error };
+    }
+
     // Update ticket URL fields
     if (proofType === "payment") {
       await db.ticket.update({
@@ -63,9 +72,6 @@ export async function uploadDeliveryProofAction(formData: FormData) {
       `Mengunggah bukti ${proofType === "payment" ? "pembayaran" : "progres"}.`,
       { type: "ticket", id: ticketId, label: ticket.ticket_code },
     );
-
-    // Now update status
-    await adminUpdateTicketStatusAction(ticketId, status);
 
     return { success: true };
   } catch (err) {

@@ -27,7 +27,7 @@ vi.mock("@/lib/session", () => ({
 }));
 
 const { db } = await import("@/lib/db");
-const { uploadToR2, getFileType } = await import("@/lib/r2");
+const { uploadToR2, getFileType, deleteFromStorage } = await import("@/lib/r2");
 const { uploadDeliveryProofAction } = await import("./delivery");
 const { uploadFirstBuildAction, uploadRevisionBuildAction } = await import("./sales");
 const { checkFirstMessage } = await import("@/lib/action-failure");
@@ -114,6 +114,44 @@ describe("the database refuses after the photo is stored", () => {
     );
     expect(result).toEqual({ error: checkFirstMessage("bukti dan status tiket") });
     expect(logged).toContain("bukan_status");
+  });
+});
+
+// BL6: the refusal was dropped, so staff read "Completed successfully".
+describe("delivery proof — the status move", () => {
+  const proof = { status: "completed", proofType: "progress" };
+  const state = () =>
+    db.ticket.findUniqueOrThrow({
+      where: { id: ticketId },
+      select: { status: true, progress_proof_url: true, _count: { select: { status_logs: true } } },
+    });
+  // Earlier cases leave half-written rows on the shared ticket, on purpose.
+  const reset = async (status: "rma_process" | "waiting_pickup") => {
+    await db.ticketStatusLog.deleteMany({ where: { ticket_id: ticketId } });
+    await db.ticket.update({ where: { id: ticketId }, data: { status, progress_proof_url: "https://r2.test/lama.jpg" } });
+    vi.mocked(deleteFromStorage).mockClear();
+  };
+
+  it("refused: gives the reason, keeps the ticket as it was and drops the photo", async () => {
+    await reset("rma_process");
+    expect(await uploadDeliveryProofAction(form(proof))).toEqual({ error: expect.stringContaining("sedang diproses RMA") });
+    expect(await state()).toEqual({
+      status: "rma_process",
+      progress_proof_url: "https://r2.test/lama.jpg",
+      _count: { status_logs: 0 },
+    });
+    expect(deleteFromStorage).toHaveBeenCalledExactlyOnceWith("https://r2.test/foto.jpg");
+  });
+
+  it("accepted: moves the ticket and records the proof", async () => {
+    await reset("waiting_pickup");
+    expect(await uploadDeliveryProofAction(form(proof))).toEqual({ success: true });
+    expect(await state()).toEqual({
+      status: "completed",
+      progress_proof_url: "https://r2.test/foto.jpg",
+      _count: { status_logs: 1 },
+    });
+    expect(deleteFromStorage).not.toHaveBeenCalled();
   });
 });
 

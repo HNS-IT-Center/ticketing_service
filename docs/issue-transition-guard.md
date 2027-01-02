@@ -4,10 +4,8 @@
 **Scope:** deliberately *not* fixed on `feat/rma-warranty-claim`. Needs its own branch.
 **Found:** 2026-09-24, while unifying the KPI rules.
 
-> ⛔ **One part of this issue is a blocker:** `delivery.ts:50` swallows this action's
-> return value and reports success anyway. It must be fixed **before any new caller of
-> `adminUpdateTicketStatusAction` is added**, independently of when the transition guard
-> itself gets built. See [the blocker section](#-blocker--fix-before-adding-any-new-caller-of-adminupdateticketstatusaction).
+> ✅ **The blocker part is fixed (2027-01-02):** `delivery.ts` no longer drops this action's
+> refusal. The transition guard itself is still open.
 
 ---
 
@@ -116,7 +114,11 @@ existing agreement is that historical rows are left alone.
    `AdminWorkflowPanel.tsx` gates each handover button on a specific status. The hole is in
    the server action, which is callable directly and is the thing to fix.
 
-### ⛔ BLOCKER — fix before adding any new caller of `adminUpdateTicketStatusAction`
+### ✅ Fixed 2027-01-02 — was a blocker for any new caller of `adminUpdateTicketStatusAction`
+
+The fix goes further than the line suggested below: the status moves before the proof is
+recorded, so a refusal also leaves the earlier proof in place and removes the new photo.
+Tests: `app/actions/upload-failures.test.ts`. The original note follows.
 
 **This is not optional and not "nice to have". It must be fixed before anyone wires up a new
 call site for this action, or adds a handover button that targets a different status.**

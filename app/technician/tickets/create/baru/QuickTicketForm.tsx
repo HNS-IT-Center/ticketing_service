@@ -23,6 +23,7 @@ import { BUILD_PHOTO_GUIDE, MAX_DEVICE_TYPE_OTHER, MIN_SINGLE_UPGRADE_PHOTOS, MI
 import { MAX_PC_COMPONENTS, restorePickedItems, toPosted, type PickedItem } from "@/lib/catalog/picked-items";
 import type { UploadedQuote } from "@/lib/pc-build-quote/parse";
 import { isHandledActionError } from "@/lib/navigation-signal";
+import { TICKET_REPLY_LOST } from "@/lib/ticket-create-error";
 import { cn } from "@/lib/utils";
 
 /**
@@ -454,9 +455,9 @@ export default function QuickTicketForm({
         }
       } catch (err) {
         if (isHandledActionError(err)) return;
-        const msg = err instanceof Error ? err.message : "Terjadi kesalahan.";
-        toast.error(msg);
-        setErrors({ submit: msg });
+        console.error("[CREATE TICKET]", err);
+        toast.error(TICKET_REPLY_LOST);
+        setErrors({ submit: TICKET_REPLY_LOST });
       }
     });
   };

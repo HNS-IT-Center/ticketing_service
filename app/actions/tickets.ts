@@ -44,6 +44,8 @@ import {
   needsQuotation,
 } from "@/lib/pc-build-quote/build-ticket";
 import { isAdminRole } from "@/lib/admin-roles";
+import { storageFailedMessage } from "@/lib/upload-limit";
+import { TICKET_NOT_CREATED, ticketPartlySavedMessage } from "@/lib/ticket-create-error";
 
 const nanoid = customAlphabet("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", 8);
 
@@ -155,6 +157,8 @@ async function writeLabour(
 
 // ─── Create Ticket ─────────────────────────────────────────────────────────
 export async function createTicketAction(formData: FormData) {
+  // Set once the ticket row exists: a failure after that must not ask for a retry.
+  let savedCode: string | null = null;
   try {
     const session = await requireSession();
 
@@ -470,9 +474,9 @@ export async function createTicketAction(formData: FormData) {
 
       try {
         uploadedFiles = (await Promise.all(uploadOps)).filter((f): f is { publicUrl: string, fileType: "image" | "video" | "pdf" } => f !== null);
-      } catch (err: any) {
+      } catch (err) {
         console.error("[UPLOAD ERROR]", err);
-        return { error: `Failed to upload attachments. ${err.message}` };
+        return { error: storageFailedMessage("lampiran") };
       }
     }
   }
@@ -541,6 +545,7 @@ export async function createTicketAction(formData: FormData) {
     console.error("[TICKET CODE COLLISION] exhausted retries", lastError);
     return { error: "Gagal membuat nomor tiket. Silakan coba lagi." };
   }
+  savedCode = ticketData.ticket_code;
 
   const followUps: Promise<unknown>[] = [];
 
@@ -697,10 +702,10 @@ export async function createTicketAction(formData: FormData) {
   const redirectUrl = ticketsListHrefForRoleName(session.role);
 
     return { success: true, redirectUrl };
-  } catch (err: any) {
+  } catch (err) {
     unstable_rethrow(err);
-    console.error("[createTicketAction Error]:", err);
-    return { error: err.message || "An internal server error occurred" };
+    console.error("[createTicketAction Error]:", savedCode ?? "(not created)", err);
+    return { error: savedCode ? ticketPartlySavedMessage(savedCode) : TICKET_NOT_CREATED };
   }
 }
 

@@ -78,6 +78,9 @@ vi.mock("@/lib/session", () => ({
 
 const { db } = await import("@/lib/db");
 const { createTicketAction } = await import("./tickets");
+const { uploadToR2 } = await import("@/lib/r2");
+const { storageFailedMessage } = await import("@/lib/upload-limit");
+const { TICKET_NOT_CREATED, ticketPartlySavedMessage } = await import("@/lib/ticket-create-error");
 
 const CODE = `Y${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
 let storeId: string;
@@ -678,5 +681,54 @@ describe("createTicketAction — the check fee goes on the bill", () => {
   it("does not bill a claim that was sent the flag", async () => {
     expect(await createTicketAction(claimForm({ device_sn: "SN-FEE-CLAIM", is_overnight_check: "1" }))).toMatchObject({ success: true });
     expect(await chargesOf("SN-FEE-CLAIM")).toEqual([]);
+  });
+});
+
+describe("createTicketAction — what a failure says", () => {
+  // 2027-01-02: a technician read "Table 'ticketing.TicketNumberCounter' doesn't exist".
+  const RAW = /prisma|invocation|constraint|table|code:/i;
+
+  it("says the ticket was not created, without the database's words", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      // No such technician: the insert itself is refused by the database.
+      const result = await createTicketAction(claimForm({ device_sn: "SN-ERR-BEFORE", technician_id: "tidak-ada" }));
+      expect(result).toEqual({ error: TICKET_NOT_CREATED });
+      expect(TICKET_NOT_CREATED).not.toMatch(RAW);
+      // The detail is kept for whoever reads the server log.
+      expect(log.mock.calls.flat().some((a) => a instanceof Error && RAW.test(a.message))).toBe(true);
+    } finally {
+      log.mockRestore();
+    }
+    expect(await db.ticket.count({ where: { device_sn: "SN-ERR-BEFORE" } })).toBe(0);
+  });
+
+  it("does not ask for a retry once the ticket is saved", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    let result: unknown;
+    try {
+      // The package is refused only after the ticket row exists.
+      result = await createTicketAction(
+        claimForm({ device_sn: "SN-ERR-AFTER", ticket_type: "cleaning", purchase_date: null, service_package: "Bukan_Paket" }),
+      );
+    } finally {
+      log.mockRestore();
+    }
+    const saved = await db.ticket.findFirstOrThrow({ where: { device_sn: "SN-ERR-AFTER" }, select: { ticket_code: true } });
+    expect(result).toEqual({ error: ticketPartlySavedMessage(saved.ticket_code) });
+    expect(ticketPartlySavedMessage(saved.ticket_code)).toContain("Jangan buat tiket baru");
+  });
+
+  it("says the file store could not be reached when an upload fails", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(uploadToR2).mockRejectedValueOnce(new Error("socket hang up"));
+    try {
+      const fd = claimForm({ device_sn: "SN-ERR-UPLOAD" });
+      fd.append("ticket_files", new File(["x"], "nota.jpg", { type: "image/jpeg" }));
+      expect(await createTicketAction(fd)).toEqual({ error: storageFailedMessage("lampiran") });
+    } finally {
+      log.mockRestore();
+    }
+    expect(await db.ticket.count({ where: { device_sn: "SN-ERR-UPLOAD" } })).toBe(0);
   });
 });
